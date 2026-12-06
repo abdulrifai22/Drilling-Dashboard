@@ -820,10 +820,13 @@ body{
 
 .grid{display:grid;grid-template-columns:1.3fr 1.3fr 1fr .7fr;gap:16px;margin-bottom:16px;align-items:stretch;}
 .grid2{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px;margin-bottom:16px;}
+.ov-grid-trend{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;}
+.ov-section-title{font-size:13px;font-weight:800;letter-spacing:.08em;color:#d4c9f7;margin:6px 0 10px;padding-left:10px;border-left:3px solid var(--magenta,#ec1f77);}
+.ov-section-title span{font-weight:600;letter-spacing:0;color:#9086c4;text-transform:none;}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px;}
 .gridHalf{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
 @media (max-width:1100px){
-  .grid,.grid2,.grid3,.gridHalf{grid-template-columns:1fr;}
+  .grid,.grid2,.grid3,.gridHalf,.ov-grid-trend{grid-template-columns:1fr;}
 }
 
 .panel{
@@ -1059,14 +1062,9 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
         <div class="kpi-row" id="kpiRow"></div>
       </div>
 
-      <div class="panel" id="ov-holetrack-panel" style="margin-bottom:16px;">
-        <h3>🎯 HOLE TRACKING SUMMARY <span id="ov-ht-subtitle">(upload file Hole Tracking di tab "Hole Track" untuk menampilkan ringkasan)</span></h3>
-        <div id="ov-ht-empty" class="field-note">Belum ada file Hole Tracking diupload.</div>
-        <div class="kpi-row" id="ov-ht-cards" style="grid-template-columns:repeat(6,1fr);display:none;"></div>
-      </div>
-
       <div id="ov-filtered-content">
-        <div class="grid">
+        <div class="ov-section-title">📅 HARIAN <span>— produksi, problem & insight pada tanggal laporan</span></div>
+        <div class="grid2">
           <div class="panel">
             <h3>PRODUCTION PER RIG (METER) <span id="targetLabel">vs Target 12 m/rig</span></h3>
             <div id="ov-chartProdRig"></div>
@@ -1077,13 +1075,37 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
             </div>
           </div>
           <div class="panel">
-            <h3>DAILY PRODUCTION TREND (METER)</h3>
-            <canvas id="ov-chartTrend" height="210"></canvas>
+            <h3>PROBLEM DISTRIBUTION (HARI INI)</h3>
+            <div id="ov-chartProblem"></div>
+            <div id="ov-problemCaption" style="text-align:center;font-size:14.5px;font-weight:700;color:#d4c9f7;margin-top:10px;"></div>
           </div>
           <div class="panel">
-            <h3>DRILLING STATUS (7 DAYS)</h3>
-            <div id="ov-chartHoles"></div>
-            <div id="ov-holesCaption" style="text-align:center;font-size:14.5px;font-weight:700;color:#d4c9f7;margin-top:10px;"></div>
+            <h3>TOP PROBLEM (HARI INI)</h3>
+            <ul class="rank-list" id="ov-topProblemList"></ul>
+            <div class="total-row"><span>Total</span><span id="ov-probTotal">100.00%</span></div>
+          </div>
+        </div>
+        <div class="panel" style="margin-bottom:16px;">
+            <h3>🧠 AI DAILY INSIGHT</h3>
+            <div class="ai-box">
+              <div class="ai-icon">🤖</div>
+              <div class="ai-text" id="aiText"></div>
+            </div>
+          </div>
+      </div>
+
+      <div class="ov-section-title">🎯 PROGRES HOLE, SAMPLE & TREND <span>— kumulatif</span></div>
+      <div class="panel" id="ov-holetrack-panel" style="margin-bottom:16px;">
+        <h3>🎯 HOLE TRACKING SUMMARY <span id="ov-ht-subtitle">(upload file Hole Tracking di tab "Hole Track" untuk menampilkan ringkasan)</span></h3>
+        <div id="ov-ht-empty" class="field-note">Belum ada file Hole Tracking diupload.</div>
+        <div class="kpi-row" id="ov-ht-cards" style="grid-template-columns:repeat(6,1fr);display:none;"></div>
+      </div>
+
+      <div id="ov-filtered-weekly">
+        <div class="ov-grid-trend">
+          <div class="panel">
+            <h3>DAILY PRODUCTION TREND (METER)</h3>
+            <canvas id="ov-chartTrend" height="210"></canvas>
           </div>
           <div class="panel">
             <h3>SAMPLE SUMMARY <span id="ov-ht-subtitle-sample">(jumlah DPO)</span></h3>
@@ -1098,6 +1120,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
             <div class="field-note" id="ov-sampleSummary-note" style="display:none;">Belum ada data sample — buka tab "Sample" lalu klik 🔄 Refresh Google Sheet (atau upload file QC).</div>
           </div>
         </div>
+        <div class="ov-section-title">📆 7 HARI TERAKHIR</div>
         <div class="grid2">
           <div class="panel">
             <h3>ACTIVITY COMPOSITION PER RIG (7 DAYS, %)</h3>
@@ -1109,23 +1132,9 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
             <table id="ov-downtimeTable"></table>
           </div>
           <div class="panel">
-            <h3>PROBLEM DISTRIBUTION (HARI INI)</h3>
-            <div id="ov-chartProblem"></div>
-            <div id="ov-problemCaption" style="text-align:center;font-size:14.5px;font-weight:700;color:#d4c9f7;margin-top:10px;"></div>
-          </div>
-        </div>
-        <div class="grid2">
-          <div class="panel">
-            <h3>TOP PROBLEM (HARI INI)</h3>
-            <ul class="rank-list" id="ov-topProblemList"></ul>
-            <div class="total-row"><span>Total</span><span id="ov-probTotal">100.00%</span></div>
-          </div>
-          <div class="panel" style="grid-column:span 2;">
-            <h3>🧠 AI DAILY INSIGHT</h3>
-            <div class="ai-box">
-              <div class="ai-icon">🤖</div>
-              <div class="ai-text" id="aiText"></div>
-            </div>
+            <h3>DRILLING STATUS (7 DAYS)</h3>
+            <div id="ov-chartHoles"></div>
+            <div id="ov-holesCaption" style="text-align:center;font-size:14.5px;font-weight:700;color:#d4c9f7;margin-top:10px;"></div>
           </div>
         </div>
 
@@ -1553,6 +1562,38 @@ const colors = {blue:'#4361ee',green:'#1fd67a',red:'#ff4757',amber:'#ff7849',pur
 // standby (muted violet), matching the reference image's gradient-bar aesthetic.
 // Draws a small "Target Tertinggi dalam 1 bulan" callout above the highest
 // production day within the trend's window (see trend[].isPeak in buildDataForDate).
+// Batang "Rig Running" di grafik trend meter (sumbu kanan). Skala sumbu kanan dibuat 3x jumlah rig
+// terbanyak supaya batangnya hanya mengisi sepertiga bawah dan tidak menutupi garis meter.
+function trendHasRigs(trend){ return trend.some(t=>t.rigs!==undefined); }
+function trendRigDataset(trend){
+  return {type:'bar', label:'Rig Running', data:trend.map(t=>t.rigs||0), yAxisID:'yRig', order:3,
+    backgroundColor:'rgba(67,97,238,0.28)', borderColor:'rgba(67,97,238,0.6)', borderWidth:1, borderRadius:3,
+    barPercentage:0.6, categoryPercentage:0.9};
+}
+function trendRigScale(trend){
+  const max = Math.max(1, ...trend.map(t=>t.rigs||0));
+  return {position:'right', min:0, max:max*3, grid:{display:false},
+    ticks:{color:'#7f8fd6', font:{size:11,weight:600}, stepSize:1, callback:v=> v<=max && Number.isInteger(v) ? v : ''},
+    title:{display:true, text:'Rig', color:'#7f8fd6', font:{size:11,weight:700}}};
+}
+// Angka jumlah rig di atas tiap batang.
+function rigCountLabelPlugin(trend){
+  return {
+    id:'rigCountLabel',
+    afterDatasetsDraw(chart){
+      const idx = chart.data.datasets.findIndex(d=>d.yAxisID==='yRig');
+      if(idx<0 || !chart.isDatasetVisible(idx)) return;
+      const {ctx} = chart;
+      ctx.save();
+      ctx.font = '700 10px Segoe UI, Arial, sans-serif';
+      ctx.fillStyle = '#a9b6ff';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      chart.getDatasetMeta(idx).data.forEach((bar,i)=>{ const n = trend[i] && trend[i].rigs; if(n) ctx.fillText(n, bar.x, bar.y-2); });
+      ctx.restore();
+    }
+  };
+}
+
 function peakLabelPlugin(trend){
   return {
     id:'peakLabel',
@@ -2229,7 +2270,9 @@ function buildDataForDate(rows, reportDate){
     trend.push({
       date: `${String(d.getDate()).padStart(2,'0')} ${MONTHS[d.getMonth()]}`,
       m: dayRows.reduce((a,r)=>a+(r.m||0),0),
-      target: dayTarget
+      target: dayTarget,
+      // Rig "running" = rig yang menghasilkan meter > 0 hari itu (sama dengan definisi Active Rig di KPI).
+      rigs: new Set(dayRows.filter(r=>(r.m||0)>0).map(r=>r.rig)).size
     });
   }
   // Mark the day with the highest actual production within this 1-month window
@@ -2437,10 +2480,10 @@ function renderOverview(DATA, sourceRows){
         pointBorderWidth: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 2 : 0
       },
       {label:'Target (m)',data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0}
-    ]},
+    ].concat(trendHasRigs(DATA.trend) ? [trendRigDataset(DATA.trend)] : [])},
     options:{ plugins:{legend:{position:'top',labels:{color:colors.muted,boxWidth:13,font:{size:13,weight:600}}}},
-      scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45},grid:{display:false}}, y:{ticks:{color:colors.muted,font:{size:13,weight:600}},grid:{color:'#241f52'}} } },
-    plugins:[peakLabelPlugin(DATA.trend)]
+      scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45},grid:{display:false}}, y:{ticks:{color:colors.muted,font:{size:13,weight:600}},grid:{color:'#241f52'}}, ...(trendHasRigs(DATA.trend) ? {yRig:trendRigScale(DATA.trend)} : {}) } },
+    plugins:[peakLabelPlugin(DATA.trend), rigCountLabelPlugin(DATA.trend)]
   });
 
   const holesTotal7 = (DATA.holes7.Finished||0) + (DATA.holes7.In_progress||0);
@@ -2649,10 +2692,10 @@ function renderProduction(DATA){
         pointBorderWidth: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 2 : 0
       },
       {label:'Target (m)',data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0}
-    ]},
+    ].concat(trendHasRigs(DATA.trend) ? [trendRigDataset(DATA.trend)] : [])},
     options:{ plugins:{legend:{position:'top',labels:{color:colors.muted}}},
-      scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45}}, y:{ticks:{color:colors.muted,font:{size:12,weight:600}},grid:{color:'#241f52'}} } },
-    plugins:[peakLabelPlugin(DATA.trend)]
+      scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45}}, y:{ticks:{color:colors.muted,font:{size:12,weight:600}},grid:{color:'#241f52'}}, ...(trendHasRigs(DATA.trend) ? {yRig:trendRigScale(DATA.trend)} : {}) } },
+    plugins:[peakLabelPlugin(DATA.trend), rigCountLabelPlugin(DATA.trend)]
   });
 
   let html = '<tr><th>Rig ID</th><th>Produksi (m)</th><th>Target (m)</th><th>Achievement</th><th>Status</th></tr>';
@@ -3632,6 +3675,11 @@ function holeTrackingTotals(rowsArr){
   return t;
 }
 
+// % Hole Cancel terhadap Drill Plan (null kalau tidak bisa dihitung).
+function holeCancelPct(t){
+  if(t.cancelPct!==undefined && t.cancelPct!==null) return t.hasPlan===false ? null : t.cancelPct;
+  return (t.drillplan>0 && t.cancel!==undefined && t.cancel!==null) ? round1(t.cancel/t.drillplan*100) : null;
+}
 function buildSummaryCardsHtml(t){
   const color = t.pctComplete>=80?colors.green:(t.pctComplete>=50?colors.amber:colors.red);
   const noPlan = t.hasPlan===false, noCancel = t.hasCancel===false;
@@ -3640,7 +3688,7 @@ function buildSummaryCardsHtml(t){
     Object.assign({icon:'📋',label:'TOTAL DRILL PLAN',val:t.drillplan,unit:'HOLE'}, noPlan?NA:{}),
     {icon:'✅',label:'HOLE FINISH',val:t.holeFinish,unit:'HOLE'},
     Object.assign({icon:'⏳',label:'SISA HOLE (REMAINING)',val:t.remainingHole,unit:'HOLE',color:t.remainingHole>0?colors.amber:colors.green}, noPlan?NA:{}),
-    Object.assign({icon:'❌',label:'HOLE CANCEL',val:(t.cancel!==undefined && t.cancel!==null) ? t.cancel : '-',unit:'HOLE',color:t.cancel>0?colors.red:colors.muted}, noCancel?NA:{}),
+    Object.assign({icon:'❌',label:'HOLE CANCEL',val:(t.cancel!==undefined && t.cancel!==null) ? t.cancel : '-',unit:holeCancelPct(t)!==null ? `HOLE · ${holeCancelPct(t)}% DARI DRILL PLAN` : 'HOLE',color:t.cancel>0?colors.red:colors.muted}, noCancel?NA:{}),
     {icon:'📏',label:'TOTAL METER',val:t.meter.toLocaleString('id-ID'),unit:'METER'},
     Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:'DARI PLAN ACTUAL',color:color}, noPlan?NA:{}),
   ];
@@ -3997,6 +4045,42 @@ function mainHoleDetailContractor(){
   return holeDetailByContractor[main] ? main : '';
 }
 
+// File Hole Plan project terpisah (mis. "20261204_Holeplan_Staggered_KRENE4_BPMS.xlsx"): satu sheet
+// berisi HoleID + X/Y (+ Depth Target / Drill_Spac), tanpa sheet LIST HOLE FINISHED / Hole_Plan / Hole_Cancel.
+// Hole Finish & Tracking tetap dari file lama; hole yang Hole ID-nya ada di plan project ini dipindah ke project tsb.
+function parseProjectPlanWorkbook(workbook, fileName){
+  if(workbook.SheetNames.some(n=>/list\s*hole\s*finished|hole\s*_?finish|hole_?plan|hole_?cancel/i.test(n))) return null;
+  for(const sheetName of workbook.SheetNames){
+    const raw = safeSheetToJson(workbook, sheetName, {defval:null, raw:true});
+    if(!raw.length) continue;
+    const nm0 = buildNormKeyMap(raw[0]);
+    const has = k=>nm0[normalizeKey(k)]!==undefined;
+    if(!(has('HoleID')||has('Hole_ID')||has('Hole Id')) || !has('X') || !has('Y')) continue;
+    if(has('Rig ID') || has('Rig')) continue; // itu file Rig Position, bukan plan hole
+    const plan = raw.map(r=>{
+      const nm = buildNormKeyMap(r);
+      return {
+        holeId: getField(r,nm,'HoleID','Hole_ID','Hole Id'),
+        x: parseNumLoose(getField(r,nm,'X')), y: parseNumLoose(getField(r,nm,'Y')), z: parseNumLoose(getField(r,nm,'Z')),
+        minDepth: parseNumLoose(getField(r,nm,'Depth Target','MinDepth','Mindepth')),
+        remark: getField(r,nm,'Drill_Spac','Spacing','Remark')
+      };
+    }).filter(r=>r.holeId);
+    if(!plan.length) continue;
+    return {label: projectLabelFromFile(fileName, plan), plan, sheetName};
+  }
+  return null;
+}
+// "..._Holeplan_Staggered_KRENE4_BPMS.xlsx" → "KRENE_4 Staggered"
+function projectLabelFromFile(fileName, plan){
+  const f = String(fileName||'').replace(/\.[^.]+$/,'');
+  const sp = f.match(/(KRENE|KRS|BLW|BLE|CR)[\s_-]?(\d+)/i);
+  const sub = sp ? `${sp[1].toUpperCase()}_${sp[2]}` : '';
+  const stag = /stagg/i.test(f) || plan.some(r=>/stagg/i.test(String(r.remark||'')));
+  const name = stag ? 'Staggered' : (f.replace(/^\d{8}_?/,'').replace(/holeplan|hole_plan|bpms|ggm/gi,'').replace(/[_\s]+/g,' ').trim() || 'Project');
+  return sub ? `${sub} ${name}` : name;
+}
+
 function isFinishOnlyDetail(d){ return !d.plan.length && !(d.sheets && d.sheets.cancelSheet); }
 function maxHoleFinishDate(rows){
   let max = null;
@@ -4010,21 +4094,44 @@ function buildEffectiveHoleDetail(entry){
   const base = entry.base && entry.base.detail;
   const tr = entry.tracking && entry.tracking.detail;
   if(!base && !tr) return null;
-  if(!base) return Object.assign({}, tr, {merge:{trackingOnly:true, trackingFile:entry.tracking.fileName, trackingDate:maxHoleFinishDate(tr.finished)}});
-  const merge = {baseFile:entry.base.fileName, baseDate:maxHoleFinishDate(base.finished), added:0, addedNoPlan:0};
-  if(!tr) return Object.assign({}, base, {merge});
-  const have = new Set(base.finished.map(r=>r.holeId));
-  const planById = {};
-  base.plan.forEach(r=>{ if(r.holeId) planById[r.holeId] = r; });
-  const added = tr.finished.filter(r=>r.holeId && !have.has(r.holeId)).map(r=>{
-    const pl = planById[r.holeId];
-    if(!pl) merge.addedNoPlan++;
-    return Object.assign({}, r, pl ? {subpit:pl.subpit, x:pl.x, y:pl.y, z:pl.z} : {}, {fromTracking:true});
+  // Project dengan file plan sendiri (mis. Staggered): Hole ID-nya menentukan project, apa pun sub-pit di file lama.
+  const projects = entry.projects || {};
+  const projById = {}, projPlan = [];
+  Object.keys(projects).forEach(label=>{
+    (projects[label].plan||[]).forEach(r=>{
+      if(!r.holeId || projById[r.holeId]) return;
+      projById[r.holeId] = label;
+      projPlan.push(Object.assign({}, r, {subpit:label, project:label}));
+    });
   });
-  merge.added = added.length;
-  merge.trackingFile = entry.tracking.fileName;
-  merge.trackingDate = maxHoleFinishDate(tr.finished);
-  return Object.assign({}, base, {finished: base.finished.concat(added), merge});
+  const tag = r => projById[r.holeId] ? Object.assign({}, r, {subpit:projById[r.holeId], project:projById[r.holeId]}) : r;
+  const projInfo = Object.keys(projects).map(label=>({label, fileName:projects[label].fileName, count:(projects[label].plan||[]).length}));
+
+  if(!base){
+    return Object.assign({}, tr, {finished: tr.finished.map(tag), projects: projInfo,
+      merge:{trackingOnly:true, trackingFile:entry.tracking.fileName, trackingDate:maxHoleFinishDate(tr.finished)}});
+  }
+  const merge = {baseFile:entry.base.fileName, baseDate:maxHoleFinishDate(base.finished), added:0, addedNoPlan:0};
+  const basePlanIds = new Set(base.plan.map(r=>r.holeId));
+  const plan = base.plan.map(tag).concat(projPlan.filter(r=>!basePlanIds.has(r.holeId)));
+  let finished = base.finished.map(tag);
+  if(tr){
+    // File lengkap + hole dari Tracking harian yang belum tercatat di file lengkap itu. Sub-pit & koordinat
+    // hole tambahan diambil dari Hole_Plan / plan project (file Tracking tidak punya kolom sub-pit/X/Y).
+    const have = new Set(base.finished.map(r=>r.holeId));
+    const planById = {};
+    plan.forEach(r=>{ if(r.holeId) planById[r.holeId] = r; });
+    const added = tr.finished.filter(r=>r.holeId && !have.has(r.holeId)).map(r=>{
+      const pl = planById[r.holeId];
+      if(!pl) merge.addedNoPlan++;
+      return Object.assign({}, r, pl ? {subpit:pl.subpit, x:pl.x, y:pl.y, z:pl.z} : {}, pl && pl.project ? {project:pl.project} : {}, {fromTracking:true});
+    });
+    merge.added = added.length;
+    merge.trackingFile = entry.tracking.fileName;
+    merge.trackingDate = maxHoleFinishDate(tr.finished);
+    finished = finished.concat(added);
+  }
+  return Object.assign({}, base, {plan, finished, cancel: base.cancel.map(tag), redrill: (base.redrill||[]).map(tag), merge, projects: projInfo});
 }
 function rebuildHoleDetailByContractor(){
   holeDetailByContractor = {};
@@ -4042,6 +4149,7 @@ function describeHoleDetailSource(d){
   if(m.trackingOnly) return `hanya file Tracking (s/d ${m.trackingDate?fmtDate(m.trackingDate):'-'}) — belum ada file lengkap Rabu/Jumat`;
   let t = `file lengkap s/d ${m.baseDate?fmtDate(m.baseDate):'-'}`;
   if(m.trackingFile) t += m.added ? ` + ${m.added} hole dari Tracking harian (s/d ${m.trackingDate?fmtDate(m.trackingDate):'-'})` : ' (Tracking harian tidak menambah hole baru)';
+  if(d.projects && d.projects.length) t += ' + plan project ' + d.projects.map(p=>`${p.label} (${p.count} hole)`).join(', ');
   return t;
 }
 
@@ -4425,7 +4533,8 @@ function computeHoleDetailTotals(data, subpitFilter){
   // File yang hanya berisi daftar Hole Finish (format BPMS) tidak punya Plan/Cancel —
   // tampilkan "-" alih-alih 0 / 0%, supaya tidak terbaca seolah progres 0%.
   const hasPlan = data.plan.length>0, hasCancel = !!(data.sheets && data.sheets.cancelSheet);
-  return {drillplan, holeFinish, cancel:cancelCount, meter, remainingHole, pctComplete, conflictCount:conflicts.size, hasPlan, hasCancel};
+  const cancelPct = drillplan>0 ? round1(cancelCount/drillplan*100) : 0;
+  return {drillplan, holeFinish, cancel:cancelCount, cancelPct, meter, remainingHole, pctComplete, conflictCount:conflicts.size, hasPlan, hasCancel};
 }
 
 function computeHoleDetailPerSubpit(){
@@ -4506,7 +4615,7 @@ function buildClickableSummaryCardsHtml(t){
     Object.assign({icon:'📋',label:'TOTAL DRILL PLAN',val:t.drillplan,unit:'HOLE — klik untuk detail',key:'plan'}, noPlan?NA:{}),
     {icon:'✅',label:'HOLE FINISH',val:t.holeFinish,unit:'HOLE — klik untuk detail',key:'finish'},
     Object.assign({icon:'⏳',label:'SISA HOLE (REMAINING)',val:t.remainingHole,unit:'HOLE — klik untuk detail',color:t.remainingHole>0?colors.amber:colors.green,key:'remaining'}, noPlan?NA:{}),
-    Object.assign({icon:'❌',label:'HOLE CANCEL',val:t.cancel,unit:'HOLE — klik untuk detail',color:t.cancel>0?colors.red:colors.muted,key:'cancel'}, noCancel?NA:{}),
+    Object.assign({icon:'❌',label:'HOLE CANCEL',val:t.cancel,unit:holeCancelPct(t)!==null ? `HOLE · ${holeCancelPct(t)}% DARI DRILL PLAN — klik untuk detail` : 'HOLE — klik untuk detail',color:t.cancel>0?colors.red:colors.muted,key:'cancel'}, noCancel?NA:{}),
     {icon:'📏',label:'TOTAL METER',val:t.meter.toLocaleString('id-ID'),unit:'METER (depth hole finished)'},
     Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:'DARI DRILL PLAN',color:color}, noPlan?NA:{}),
   ];
@@ -4609,16 +4718,16 @@ function renderHoleTrackingDetail(){
   document.getElementById('htSummaryRow').innerHTML = buildClickableSummaryCardsHtml(totals);
 
   const perSub = computeHoleDetailPerSubpit();
-  let html = '<tr><th>Sub-Pit</th><th>Drill Plan</th><th>Hole Finish</th><th>Hole Cancel</th><th>Total Meter</th><th>Sisa Hole</th><th>% Completion</th></tr>';
+  let html = '<tr><th>Sub-Pit</th><th>Drill Plan</th><th>Hole Finish</th><th>Hole Cancel</th><th>% Cancel</th><th>Total Meter</th><th>Sisa Hole</th><th>% Completion</th></tr>';
   perSub.forEach(d=>{
     const pc = pillColorForRemaining(d.remainingHole);
     const cc = d.pctComplete>=80?colors.green:(d.pctComplete>=50?colors.amber:colors.red);
-    html += `<tr><td><b>${d.subpit}</b></td><td>${d.hasPlan?d.drillplan:'-'}</td><td>${d.holeFinish}</td><td>${d.hasCancel?d.cancel:'-'}</td><td>${d.meter.toLocaleString('id-ID')}</td>
+    html += `<tr><td><b>${d.subpit}</b></td><td>${d.hasPlan?d.drillplan:'-'}</td><td>${d.holeFinish}</td><td>${d.hasCancel?d.cancel:'-'}</td><td>${d.hasPlan&&d.hasCancel&&d.drillplan>0?d.cancelPct+'%':'-'}</td><td>${d.meter.toLocaleString('id-ID')}</td>
       <td>${d.hasPlan?`<span class="pill" style="background:${pc}33;color:${pc}">${d.remainingHole}</span>`:'-'}</td>
       <td>${d.hasPlan?`<span class="pill" style="background:${cc}33;color:${cc}">${d.pctComplete}%</span>`:'-'}</td></tr>`;
   });
   const grand = computeHoleDetailTotals(holeDetailData, '');
-  html += `<tr style="font-weight:800;background:#241f52;"><td>TOTAL KESELURUHAN</td><td>${grand.hasPlan?grand.drillplan:'-'}</td><td>${grand.holeFinish}</td><td>${grand.hasCancel?grand.cancel:'-'}</td><td>${grand.meter.toLocaleString('id-ID')}</td><td>${grand.hasPlan?grand.remainingHole:'-'}</td><td>${grand.hasPlan?grand.pctComplete+'%':'-'}</td></tr>`;
+  html += `<tr style="font-weight:800;background:#241f52;"><td>TOTAL KESELURUHAN</td><td>${grand.hasPlan?grand.drillplan:'-'}</td><td>${grand.holeFinish}</td><td>${grand.hasCancel?grand.cancel:'-'}</td><td>${grand.hasPlan&&grand.hasCancel&&grand.drillplan>0?grand.cancelPct+'%':'-'}</td><td>${grand.meter.toLocaleString('id-ID')}</td><td>${grand.hasPlan?grand.remainingHole:'-'}</td><td>${grand.hasPlan?grand.pctComplete+'%':'-'}</td></tr>`;
   document.getElementById('ht-table').innerHTML = html;
 
   renderHoleCancelFinishConflictPanel();
@@ -5191,6 +5300,32 @@ document.getElementById('htFileInput').addEventListener('change', e=>{
     try{
       const workbook = await readWorkbookOffThread(evt.target.result);
 
+      // File Hole Plan project terpisah (mis. Staggered) → simpan sebagai project di kontraktor tsb.
+      const proj = parseProjectPlanWorkbook(workbook, file.name);
+      if(proj){
+        const contractor = detectHoleDetailContractor({finished:[]}, file.name);
+        const entry = holeDetailStore[contractor] || (holeDetailStore[contractor] = {});
+        (entry.projects || (entry.projects = {}))[proj.label] = {plan: proj.plan, fileName: file.name, uploadedAt: Date.now()};
+        rebuildHoleDetailByContractor();
+        saveHoleDetailStore();
+        const eff = holeDetailByContractor[contractor];
+        if(eff){
+          htRows = null;
+          selectHoleDetailContractor((htAutoFilterByMainContractor && mainHoleDetailContractor()) || contractor);
+          const inProj = eff.finished.filter(r=>r.project===proj.label);
+          statusEl.textContent = `✅ Hole Plan project "${proj.label}" (${contractor}) dimuat — ${proj.plan.length} hole plan. `
+            + `${inProj.length} hole Finish yang Hole ID-nya ada di plan ini dipindah ke project ${proj.label}`
+            + (inProj.filter(r=>r.fromTracking).length ? ` (${inProj.filter(r=>r.fromTracking).length} dari Tracking harian)` : '') + '. Plan ini tersimpan & dipakai juga untuk file Hole Finish / Tracking berikutnya.';
+          statusEl.className = 'upload-bar status ok';
+          renderHoleDetailViews();
+        } else {
+          statusEl.textContent = `✅ Hole Plan project "${proj.label}" (${contractor}) tersimpan — ${proj.plan.length} hole plan. Akan dipakai begitu file Hole Finish / Tracking ${contractor} diupload.`;
+          statusEl.className = 'upload-bar status ok';
+        }
+        logUpload(`Hole Plan Project (${proj.label})`, file.name, proj.plan.length);
+        return;
+      }
+
       // Try the new detailed per-hole format first (LIST HOLE FINISHED / Hole_Plan / Hole_Cancel)
       const detail = parseHoleDetailWorkbook(workbook);
       if(detail && (detail.finished.length || detail.plan.length || detail.cancel.length)){
@@ -5391,21 +5526,25 @@ document.getElementById('dv-next').addEventListener('click', ()=>{ dv.page++; re
 function renderOverviewDispatch(DATA){
   const kpiWrap = document.getElementById('ov-kpi-wrap');
   const filteredContent = document.getElementById('ov-filtered-content');
+  const filteredWeekly = document.getElementById('ov-filtered-weekly');
   const emptyState = document.getElementById('ov-empty-state');
 
   if(usingDemo){
     // No real file uploaded yet: show the illustrative demo dashboard unfiltered.
     kpiWrap.style.display = 'block';
     filteredContent.style.display = 'block';
+    filteredWeekly.style.display = 'block';
     emptyState.style.display = 'none';
     renderOverview(DATA, allRows);
   } else if(!ovLocationFilter){
     kpiWrap.style.display = 'none';
     filteredContent.style.display = 'none';
+    filteredWeekly.style.display = 'none';
     emptyState.style.display = 'block';
   } else {
     kpiWrap.style.display = 'block';
     filteredContent.style.display = 'block';
+    filteredWeekly.style.display = 'block';
     emptyState.style.display = 'none';
     const locRows = allRows.filter(r=>r.location===ovLocationFilter);
     const ovData = buildDataForDate(locRows, DATA.report_date_obj);
