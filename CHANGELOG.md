@@ -3,6 +3,13 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.7.0
+- Tambahan: tabel "Lama Sample per Tahap (hari)" di bawah Sample Summary (Overview) dan di tab Sample — jumlah DPO, rata-rata, terlama, dan jumlah DPO yang lewat batas 9 hari per tahap. Lama dihitung dari kolom tanggal tiap tahap di Google Sheet (hari ini − tanggal masuk tahap); Sent to WBN menampilkan lead time Ready on field → Sent to WBN.
+- Tambahan: klik kartu/baris status di Overview menampilkan daftar DPO beserta Hole ID dan lama hari langsung di panel (urut dari yang paling lama), dengan tombol ke tab Sample.
+- Tambahan: batas lama sample 9 hari — lebih dari 9 hari berwarna merah (tabel umur, kartu Sample, baris & Hole ID di Detail DPO). Detail DPO di tab Sample mendapat kolom "Lama di Tahap (hari)" (ikut di Export Excel).
+- Perubahan: garis target Daily Production Trend (Overview & Production) = 24 m × jumlah rig running hari itu; titik hijau bila tercapai, merah bila di bawah target, abu-abu bila tidak ada rig running. Tooltip menampilkan rincian target.
+- Catatan: setelah update, klik sekali 🔄 Refresh Google Sheet di tab Sample agar tanggal per tahap tersimpan.
+
 ## Version 1.6.0
 - Perubahan: urutan Overview disusun ulang — bagian HARIAN (Production per Rig, Problem Distribution, Top Problem, AI Daily Insight) di atas, lalu Progres Hole/Sample/Trend, dan bagian 7 HARI TERAKHIR (Activity Composition, Downtime, Drilling Status) di bawah.
 - Tambahan: persentase Hole Cancel terhadap Drill Plan di kartu Hole Cancel (tab Hole Track & Overview) dan kolom "% Cancel" di tabel per sub-pit.
