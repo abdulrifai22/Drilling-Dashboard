@@ -854,6 +854,37 @@ td{padding:9px 8px;border-bottom:1px solid #241f52;}
 #ov-sampleSummary .stat-card{padding:12px 8px;}
 #ov-sampleSummary .stat-card .n{font-size:24px;}
 #ov-sampleSummary .stat-card .l{font-size:10px;letter-spacing:.2px;}
+#ov-sampleSummary .stat-card.active{outline:2px solid #9d4edd;outline-offset:-2px;}
+#ov-sampleSummary .stat-card .age{font-size:10px;color:#a89fd4;margin-top:3px;font-weight:600;}
+.sample-aging{margin-top:12px;}
+.sample-aging h4{margin:0 0 6px;font-size:11px;letter-spacing:.4px;color:#a89fd4;font-weight:700;}
+.sample-aging table{width:100%;border-collapse:collapse;font-size:12px;}
+.sample-aging th{font-size:10px;color:#a89fd4;text-align:right;padding:4px 6px;border-bottom:1px solid #2a2460;font-weight:700;}
+.sample-aging th:first-child{text-align:left;}
+.sample-aging td{padding:5px 6px;text-align:right;border-bottom:1px solid #1d1946;font-weight:600;}
+.sample-aging td:first-child{text-align:left;}
+.sample-aging tr.row{cursor:pointer;}
+.sample-aging tr.row:hover td{background:#ffffff0d;}
+.sample-aging tr.row.active td{background:#9d4edd26;}
+.sample-aging .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+.age-ok{color:#1fd67a;} .age-warn{color:#ff7849;} .age-bad{color:#ff4757;}
+.sample-detail{margin-top:12px;border-top:1px solid #2a2460;padding-top:10px;}
+.sample-detail .hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.sample-detail .hdr b{font-size:13px;}
+.sample-detail .list{max-height:300px;overflow-y:auto;padding-right:4px;}
+.sample-detail .dpo{background:#ffffff08;border:1px solid #2a2460;border-radius:8px;padding:8px 10px;margin-bottom:6px;}
+.sample-detail .dpo .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;}
+.sample-detail .dpo .top .id{font-size:14px;font-weight:800;color:#fff;letter-spacing:.3px;}
+.sample-detail .dpo .meta{font-size:11px;color:#a89fd4;margin-top:2px;}
+.sample-detail .dpo .days{font-size:13px;font-weight:800;white-space:nowrap;}
+.sample-detail .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.sample-detail .chip{font-size:11px;font-weight:700;background:#4361ee26;border:1px solid #4361ee66;color:#dfe4ff;border-radius:5px;padding:2px 6px;}
+.sample-detail .chip small,.hole-chips .chip small{color:#a89fd4;font-weight:600;margin-left:3px;}
+.sample-detail .chip.over,.hole-chips .chip.over{background:#ff475726;border-color:#ff475799;color:#ffd0d5;}
+.hole-chips{display:flex;flex-wrap:wrap;gap:4px;}
+.hole-chips .chip{font-size:11px;font-weight:700;background:#4361ee26;border:1px solid #4361ee66;color:#dfe4ff;border-radius:5px;padding:2px 6px;}
+#sample-drilldown-table tr.over td{background:#ff475714;}
+#sampleSummaryRow .kpi .age{font-size:11px;font-weight:700;margin-top:4px;}
 .stat-cards.row .stat-card{flex:1;}
 
 .footer-note{color:var(--muted);font-size:12px;margin-top:8px;padding:0 4px;}
@@ -1110,13 +1141,15 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
           <div class="panel">
             <h3>SAMPLE SUMMARY <span id="ov-ht-subtitle-sample">(jumlah DPO)</span></h3>
             <div class="stat-cards" id="ov-sampleSummary">
-              <div class="stat-card" style="cursor:pointer;" onclick="showSampleDrilldown('Ready on field')"><div class="n" id="ss-field">-</div><div class="l">READY ON FIELD (DPO)</div></div>
-              <div class="stat-card" style="cursor:pointer;" onclick="showSampleDrilldown('Pick up point')"><div class="n" id="ss-pickup">-</div><div class="l">PICK UP POINT (DPO)</div></div>
-              <div class="stat-card" style="cursor:pointer;" onclick="showSampleDrilldown('Camp Not RFC')"><div class="n" id="ss-campnrfc">-</div><div class="l">CAMP NOT RFC (DPO)</div></div>
-              <div class="stat-card" style="cursor:pointer;" onclick="showSampleDrilldown('Camp RFC')"><div class="n" id="ss-camprfc">-</div><div class="l">CAMP RFC (DPO)</div></div>
-              <div class="stat-card" style="cursor:pointer;" onclick="showSampleDrilldown('Droppoint RFC')"><div class="n" id="ss-droppoint">-</div><div class="l">DROPPOINT RFC (DPO)</div></div>
-              <div class="stat-card" style="cursor:pointer;" onclick="showSampleDrilldown('Sent to WBN')"><div class="n" id="ss-wbn">-</div><div class="l">SENT TO WBN (DPO)</div></div>
+              <div class="stat-card" style="cursor:pointer;" data-status="Ready on field" onclick="toggleOvSampleDetail('Ready on field')"><div class="n" id="ss-field">-</div><div class="l">READY ON FIELD (DPO)</div></div>
+              <div class="stat-card" style="cursor:pointer;" data-status="Pick up point" onclick="toggleOvSampleDetail('Pick up point')"><div class="n" id="ss-pickup">-</div><div class="l">PICK UP POINT (DPO)</div></div>
+              <div class="stat-card" style="cursor:pointer;" data-status="Camp Not RFC" onclick="toggleOvSampleDetail('Camp Not RFC')"><div class="n" id="ss-campnrfc">-</div><div class="l">CAMP NOT RFC (DPO)</div></div>
+              <div class="stat-card" style="cursor:pointer;" data-status="Camp RFC" onclick="toggleOvSampleDetail('Camp RFC')"><div class="n" id="ss-camprfc">-</div><div class="l">CAMP RFC (DPO)</div></div>
+              <div class="stat-card" style="cursor:pointer;" data-status="Droppoint RFC" onclick="toggleOvSampleDetail('Droppoint RFC')"><div class="n" id="ss-droppoint">-</div><div class="l">DROPPOINT RFC (DPO)</div></div>
+              <div class="stat-card" style="cursor:pointer;" data-status="Sent to WBN" onclick="toggleOvSampleDetail('Sent to WBN')"><div class="n" id="ss-wbn">-</div><div class="l">SENT TO WBN (DPO)</div></div>
             </div>
+            <div class="sample-aging" id="ov-sampleAging"></div>
+            <div class="sample-detail" id="ov-sampleDetail" style="display:none;"></div>
             <div class="field-note" id="ov-sampleSummary-note" style="display:none;">Belum ada data sample — buka tab "Sample" lalu klik 🔄 Refresh Google Sheet (atau upload file QC).</div>
           </div>
         </div>
@@ -1278,6 +1311,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
       <div class="panel" style="margin-bottom:16px;">
         <h3>SAMPLE SUMMARY</h3>
         <div class="kpi-row" id="sampleSummaryRow" style="grid-template-columns:repeat(3,1fr);"></div>
+        <div class="sample-aging" id="sample-aging"></div>
       </div>
 
       <div class="panel" id="sample-drilldown-panel" style="display:none;margin-bottom:16px;"></div>
@@ -1522,7 +1556,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
         <div class="settings-row">
           <button class="btn small secondary" id="st-resetTarget">↺ Reset Target ke Nilai dari File</button>
         </div>
-        <div class="field-note">Kedua kolom ini <b>independen</b> (tidak saling memengaruhi) — atur salah satu atau keduanya sesuai kebutuhan. <b>Target Production (total)</b> memengaruhi KPI <b>TARGET PRODUCTION</b>, <b>ACHIEVEMENT</b>, dan garis target pada chart <b>Trend</b>. <b>Target per Rig</b> memengaruhi label & garis target pada chart <b>Production per Rig</b>. Nilai default diambil dari kolom "Target meters" pada file Excel — pengaturan di sini hanya untuk simulasi tampilan, tidak mengubah file asli.</div>
+        <div class="field-note">Kedua kolom ini <b>independen</b> (tidak saling memengaruhi) — atur salah satu atau keduanya sesuai kebutuhan. <b>Target Production (total)</b> memengaruhi KPI <b>TARGET PRODUCTION</b> dan <b>ACHIEVEMENT</b>. Garis target pada chart <b>Daily Production Trend</b> dihitung otomatis = <b>24 m × jumlah rig running</b> hari itu (tidak terpengaruh pengaturan di sini). <b>Target per Rig</b> memengaruhi label & garis target pada chart <b>Production per Rig</b>. Nilai default diambil dari kolom "Target meters" pada file Excel — pengaturan di sini hanya untuk simulasi tampilan, tidak mengubah file asli.</div>
       </div>
       <div class="panel" style="margin-bottom:14px;">
         <h3>📂 DATA</h3>
@@ -1565,6 +1599,24 @@ const colors = {blue:'#4361ee',green:'#1fd67a',red:'#ff4757',amber:'#ff7849',pur
 // Batang "Rig Running" di grafik trend meter (sumbu kanan). Skala sumbu kanan dibuat 3x jumlah rig
 // terbanyak supaya batangnya hanya mengisi sepertiga bawah dan tidak menutupi garis meter.
 function trendHasRigs(trend){ return trend.some(t=>t.rigs!==undefined); }
+// Target harian di grafik trend = TREND_TARGET_PER_RIG × jumlah rig running hari itu.
+const TREND_TARGET_PER_RIG = 24;
+// Hijau = meter ≥ target, merah = di bawah target, abu-abu = tidak ada rig running (tidak ada target).
+function trendPointColor(t){
+  if(!t) return colors.muted;
+  if(!(t.target>0)) return colors.muted;
+  return t.m >= t.target ? colors.green : colors.red;
+}
+function trendTooltipLabel(trend){
+  return ctx=>{
+    const t = trend[ctx.dataIndex];
+    const v = ctx.parsed.y;
+    if(ctx.dataset.yAxisID==='yRig') return ` Rig Running: ${v}`;
+    if(ctx.datasetIndex===1) return ` Target: ${v} m (${t.rigs||0} rig × ${TREND_TARGET_PER_RIG} m)`;
+    const pct = t.target>0 ? ` — ${round1(t.m/t.target*100)}% dari target` : '';
+    return ` Actual: ${v} m${pct}`;
+  };
+}
 function trendRigDataset(trend){
   return {type:'bar', label:'Rig Running', data:trend.map(t=>t.rigs||0), yAxisID:'yRig', order:3,
     backgroundColor:'rgba(67,97,238,0.28)', borderColor:'rgba(67,97,238,0.6)', borderWidth:1, borderRadius:3,
@@ -2266,13 +2318,14 @@ function buildDataForDate(rows, reportDate){
     const d = new Date(reportDate); d.setDate(d.getDate()-i);
     const k = dateKey(d);
     const dayRows = rows.filter(r=>dateKey(r.date)===k);
-    const dayTarget = targetTotalOverride!==null ? targetTotalOverride : (dayRows.reduce((a,r)=>a+(r.target||0),0) || target_m);
+    // Rig "running" = rig yang menghasilkan meter > 0 hari itu (sama dengan definisi Active Rig di KPI).
+    const rigsRunning = new Set(dayRows.filter(r=>(r.m||0)>0).map(r=>r.rig)).size;
     trend.push({
       date: `${String(d.getDate()).padStart(2,'0')} ${MONTHS[d.getMonth()]}`,
       m: dayRows.reduce((a,r)=>a+(r.m||0),0),
-      target: dayTarget,
-      // Rig "running" = rig yang menghasilkan meter > 0 hari itu (sama dengan definisi Active Rig di KPI).
-      rigs: new Set(dayRows.filter(r=>(r.m||0)>0).map(r=>r.rig)).size
+      // Target harian trend = target per rig (tetap 24 m) × jumlah rig yang running hari itu.
+      target: rigsRunning * TREND_TARGET_PER_RIG,
+      rigs: rigsRunning
     });
   }
   // Mark the day with the highest actual production within this 1-month window
@@ -2473,15 +2526,15 @@ function renderOverview(DATA, sourceRows){
     data:{ labels:DATA.trend.map(t=>t.date), datasets:[
       {label:'Actual (m)',data:DATA.trend.map(t=>t.m),
         borderColor:colors.green, backgroundColor:colors.green, tension:.25,
-        segment:{ borderColor: ctx => (DATA.trend[ctx.p1DataIndex].m >= DATA.trend[ctx.p1DataIndex].target ? colors.green : colors.red) },
+        segment:{ borderColor: ctx => trendPointColor(DATA.trend[ctx.p1DataIndex]) },
         pointRadius: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 6 : 3,
-        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : (DATA.trend[ctx.dataIndex]?.m >= DATA.trend[ctx.dataIndex]?.target ? colors.green : colors.red),
+        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : trendPointColor(DATA.trend[ctx.dataIndex]),
         pointBorderColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? '#fff' : 'transparent',
         pointBorderWidth: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 2 : 0
       },
-      {label:'Target (m)',data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0}
+      {label:`Target (${TREND_TARGET_PER_RIG} m × rig running)`,data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0,stepped:'middle'}
     ].concat(trendHasRigs(DATA.trend) ? [trendRigDataset(DATA.trend)] : [])},
-    options:{ plugins:{legend:{position:'top',labels:{color:colors.muted,boxWidth:13,font:{size:13,weight:600}}}},
+    options:{ plugins:{legend:{position:'top',labels:{color:colors.muted,boxWidth:13,font:{size:13,weight:600}}}, tooltip:{callbacks:{label:trendTooltipLabel(DATA.trend)}}},
       scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45},grid:{display:false}}, y:{ticks:{color:colors.muted,font:{size:13,weight:600}},grid:{color:'#241f52'}}, ...(trendHasRigs(DATA.trend) ? {yRig:trendRigScale(DATA.trend)} : {}) } },
     plugins:[peakLabelPlugin(DATA.trend), rigCountLabelPlugin(DATA.trend)]
   });
@@ -2685,15 +2738,15 @@ function renderProduction(DATA){
     data:{ labels:DATA.trend.map(t=>t.date), datasets:[
       {label:'Actual (m)',data:DATA.trend.map(t=>t.m),
         borderColor:colors.green, backgroundColor:colors.green, tension:.25,
-        segment:{ borderColor: ctx => (DATA.trend[ctx.p1DataIndex].m >= DATA.trend[ctx.p1DataIndex].target ? colors.green : colors.red) },
+        segment:{ borderColor: ctx => trendPointColor(DATA.trend[ctx.p1DataIndex]) },
         pointRadius: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 6 : 3,
-        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : (DATA.trend[ctx.dataIndex]?.m >= DATA.trend[ctx.dataIndex]?.target ? colors.green : colors.red),
+        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : trendPointColor(DATA.trend[ctx.dataIndex]),
         pointBorderColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? '#fff' : 'transparent',
         pointBorderWidth: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 2 : 0
       },
-      {label:'Target (m)',data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0}
+      {label:`Target (${TREND_TARGET_PER_RIG} m × rig running)`,data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0,stepped:'middle'}
     ].concat(trendHasRigs(DATA.trend) ? [trendRigDataset(DATA.trend)] : [])},
-    options:{ plugins:{legend:{position:'top',labels:{color:colors.muted}}},
+    options:{ plugins:{legend:{position:'top',labels:{color:colors.muted}}, tooltip:{callbacks:{label:trendTooltipLabel(DATA.trend)}}},
       scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45}}, y:{ticks:{color:colors.muted,font:{size:12,weight:600}},grid:{color:'#241f52'}}, ...(trendHasRigs(DATA.trend) ? {yRig:trendRigScale(DATA.trend)} : {}) } },
     plugins:[peakLabelPlugin(DATA.trend), rigCountLabelPlugin(DATA.trend)]
   });
@@ -2815,8 +2868,18 @@ function buildSampleRow(o){
     status,
     remark: String(pick('remark','keterangan') || '').trim(),
     totalBag: Number(pick('total bag')) || 0,
-    totalSample: Number(pick('total sample')) || 0
+    totalSample: Number(pick('total sample')) || 0,
+    // Tanggal masuk tiap tahap (kolom "Ready on field", "Pick up point", ... "Sent to WBN" di sheet).
+    stageDates: sampleStageDatesFrom(o)
   };
+}
+function sampleStageDatesFrom(o){
+  const out = {};
+  SAMPLE_STATUSES.forEach(st=>{
+    const d = toDateOnly(o[st.toLowerCase()]);
+    if(d) out[st] = d;
+  });
+  return out;
 }
 
 function findSampleSheet(workbook){
@@ -3015,7 +3078,11 @@ function mergeGsCacheRows(cache){
   GS_SOURCES.forEach(src=>{
     const c = cache.sources[src.key];
     if(!c || !Array.isArray(c.rows) || !c.rows.length) return;
-    c.rows.forEach(r=>{ rows.push({...r, updateDate: r.updateDate ? new Date(r.updateDate) : null}); });
+    c.rows.forEach(r=>{
+      const stageDates = {};
+      Object.entries(r.stageDates||{}).forEach(([k,v])=>{ const d = v ? new Date(v) : null; if(d && !isNaN(d)) stageDates[k] = d; });
+      rows.push({...r, updateDate: r.updateDate ? new Date(r.updateDate) : null, stageDates});
+    });
     syncedAt = Math.max(syncedAt, c.syncedAt||0);
     keys.push(src.key);
   });
@@ -3118,21 +3185,39 @@ function sampleStatusCounts(rowsArr){
 function renderSampleSummary(){
   const rowEl = document.getElementById('sampleSummaryRow');
   if(!sampleRows || !sampleRows.length){
+    renderSampleTabAging();
     rowEl.innerHTML = `<div class="field-note" style="grid-column:span 3;">Belum ada data sample — klik <b>🔄 Refresh Google Sheet</b> di atas untuk menarik data terbaru, atau upload file QC secara manual.</div>`;
     return;
   }
   const counts = sampleStatusCounts(getFilteredSampleRows());
-  rowEl.innerHTML = SAMPLE_STATUSES.map(s=>`
+  const aging = computeSampleAging(getFilteredSampleRows());
+  rowEl.innerHTML = SAMPLE_STATUSES.map(s=>{
+    const a = aging[s];
+    const age = a.max===null ? '' : a.isDone
+      ? `<div class="age" style="color:#a89fd4;">Lead time rata-rata ${a.avg} hari</div>`
+      : `<div class="age ${a.over?'age-bad':'age-ok'}">Terlama ${a.max} hari${a.over?` · ${a.over} DPO lewat ${SAMPLE_AGE_LIMIT} hari`:''}</div>`;
+    return `
     <div class="kpi" style="cursor:pointer;" onclick="showSampleDrilldown('${s}')">
       <div class="top"><div class="badge" style="background:${SAMPLE_STATUS_COLORS[s]}22;color:${SAMPLE_STATUS_COLORS[s]}">${SAMPLE_STATUS_ICONS[s]}</div>${s.toUpperCase()}</div>
       <div class="val" style="color:${SAMPLE_STATUS_COLORS[s]}">${counts[s]}</div>
-      <div class="unit">DPO — klik untuk detail</div>
-    </div>`).join('');
+      <div class="unit">DPO — klik untuk detail</div>${age}
+    </div>`;}).join('');
+  renderSampleTabAging(aging);
+}
+
+function renderSampleTabAging(aging){
+  const el = document.getElementById('sample-aging');
+  if(!el) return;
+  if(!sampleRows || !sampleRows.length){ el.innerHTML = ''; return; }
+  el.innerHTML = buildSampleAgingTableHTML(aging || computeSampleAging(getFilteredSampleRows()), sampleDrilldownStatus, 'showSampleDrilldown');
 }
 
 let sampleDrilldownStatus = null;
 function computeSampleDrilldown(status){
   const rows = getFilteredSampleRows().filter(r=>r.status===status);
+  const aging = computeSampleAging(rows)[status];
+  const ageByDpo = {};
+  aging.list.forEach(g=>{ ageByDpo[g.key] = g; });
   const byDpo = {};
   rows.forEach(r=>{
     const k = sampleDpoKey(r);
@@ -3143,7 +3228,9 @@ function computeSampleDrilldown(status){
     g.totalSample += (r.totalSample||0);
     if(r.updateDate && (!g.lastDate || r.updateDate>g.lastDate)) g.lastDate = r.updateDate;
   });
-  return Object.values(byDpo).sort((a,b)=>(b.lastDate||0)-(a.lastDate||0));
+  Object.entries(byDpo).forEach(([k,g])=>{ const a = ageByDpo[k]; g.days = a ? a.days : null; g.since = a ? a.since : null; g.holeAges = a ? a.holes : []; });
+  const groups = Object.values(byDpo);
+  return groups.sort((a,b)=>(b.days??-1)-(a.days??-1) || (b.lastDate||0)-(a.lastDate||0));
 }
 function showSampleDrilldown(status){
   sampleDrilldownStatus = status;
@@ -3159,6 +3246,7 @@ function closeSampleDrilldown(){
 function renderSampleDrilldownPanel(){
   const panel = document.getElementById('sample-drilldown-panel');
   if(!panel) return;
+  renderSampleTabAging();
   if(!sampleDrilldownStatus || !sampleRows){ panel.style.display='none'; panel.innerHTML=''; return; }
   const groups = computeSampleDrilldown(sampleDrilldownStatus);
   const color = SAMPLE_STATUS_COLORS[sampleDrilldownStatus] || colors.muted;
@@ -3171,12 +3259,15 @@ function renderSampleDrilldownPanel(){
     </div>`;
   html += `<div id="sample-drilldown-capture">
     <h3 style="margin:0 0 10px;color:${color};">📋 Detail DPO — ${sampleDrilldownStatus} <span>(${groups.length} DPO${sampleContractorFilter?' — '+sampleContractorFilter:''}${sampleProjectFilter?' — '+sampleProjectFilter:''})</span></h3>
-    <div class="table-wrap" style="max-height:360px;"><table id="sample-drilldown-table"><tr><th>No.</th><th>DPO</th><th>Kontraktor</th><th>Project</th><th>Jumlah Hole</th><th>Hole ID</th><th>Total Bag</th><th>Total Sample</th><th>Update Terakhir</th></tr>`;
+    <div class="table-wrap" style="max-height:360px;"><table id="sample-drilldown-table"><tr><th>No.</th><th>DPO</th><th>Kontraktor</th><th>Project</th><th>Jumlah Hole</th><th>Hole ID</th><th>Total Bag</th><th>Total Sample</th><th>${sampleDrilldownStatus==='Sent to WBN'?'Lead Time (hari)':'Lama di Tahap (hari)'}</th><th>Update Terakhir</th></tr>`;
   if(!groups.length){
-    html += '<tr><td colspan="9">Tidak ada DPO dengan status ini.</td></tr>';
+    html += '<tr><td colspan="10">Tidak ada DPO dengan status ini.</td></tr>';
   } else {
     groups.forEach((g,i)=>{
-      html += `<tr><td>${i+1}</td><td><b>${g.dpo}</b></td><td>${g.contractor}</td><td>${g.project}</td><td>${g.holeIds.length}</td><td style="max-width:260px;">${g.holeIds.join(', ')}</td><td>${g.totalBag}</td><td>${g.totalSample}</td><td>${g.lastDate?fmtDate(g.lastDate):'-'}</td></tr>`;
+      const done = sampleDrilldownStatus==='Sent to WBN';
+      const holes = (g.holeAges && g.holeAges.length ? g.holeAges : g.holeIds.map(h=>({holeId:h, days:null})))
+        .map(h=>`<span class="chip${!done && h.days>SAMPLE_AGE_LIMIT?' over':''}">${h.holeId}${h.days!==null && h.days!==g.days ? `<small>${h.days} hr</small>` : ''}</span>`).join('');
+      html += `<tr class="${!done && g.days>SAMPLE_AGE_LIMIT?'over':''}"><td>${i+1}</td><td><b>${g.dpo}</b></td><td>${g.contractor}</td><td>${g.project}</td><td>${g.holeIds.length}</td><td style="max-width:300px;"><div class="hole-chips">${holes}</div></td><td>${g.totalBag}</td><td>${g.totalSample}</td><td class="${sampleDrilldownStatus==='Sent to WBN'||g.days===null?'':sampleAgeClass(g.days)}" style="font-weight:700;">${g.days===null?'-':g.days}</td><td>${g.lastDate?fmtDate(g.lastDate):'-'}</td></tr>`;
     });
   }
   html += '</table></div></div>';
@@ -3224,10 +3315,11 @@ function exportSampleDrilldownExcel(){
     'Hole ID': g.holeIds.join(', '),
     'Total Bag': g.totalBag,
     'Total Sample': g.totalSample,
+    [sampleDrilldownStatus==='Sent to WBN' ? 'Lead Time (hari)' : 'Lama di Tahap (hari)']: g.days===null ? '-' : g.days,
     'Update Terakhir': g.lastDate ? fmtDate(g.lastDate) : '-'
   }));
   const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{'DPO':'Tidak ada data'}]);
-  ws['!cols'] = [{wch:6},{wch:12},{wch:11},{wch:10},{wch:12},{wch:40},{wch:10},{wch:12},{wch:16}];
+  ws['!cols'] = [{wch:6},{wch:12},{wch:11},{wch:10},{wch:12},{wch:40},{wch:10},{wch:12},{wch:18},{wch:16}];
   const wb = XLSX.utils.book_new();
   const sheetName = sampleDrilldownStatus.slice(0,31);
   XLSX.utils.book_append_sheet(wb, ws, sheetName);
@@ -3301,6 +3393,117 @@ function populateSampleContractorFilter(){
   sampleContractorFilter = sel.value;
 }
 
+/* ---------- Umur sample per tahap ----------
+   Tahap Ready on field s/d Droppoint RFC: "lama di tahap" = hari ini − tanggal masuk tahap tsb
+   (kolom tanggal tahap di sheet; kalau kosong pakai Last Update). Dihitung per DPO dari hole yang
+   PALING LAMA di tahap itu. Sent to WBN sudah selesai, jadi yang ditampilkan lead time-nya:
+   tanggal Sent to WBN − tanggal Ready on field. */
+// Batas lama sample di satu tahap: tidak boleh lebih dari 9 hari (> 9 hari = merah).
+const SAMPLE_AGE_LIMIT = 9;
+function sampleTodayDate(){ const d = new Date(); d.setHours(0,0,0,0); return d; }
+function daysBetween(a, b){ return Math.round((b - a) / 86400000); }
+function sampleAgeClass(days){ return days > SAMPLE_AGE_LIMIT ? 'age-bad' : 'age-ok'; }
+function computeSampleAging(rowsArr){
+  const today = sampleTodayDate();
+  const out = {};
+  // Data dari cache versi lama belum menyimpan tanggal per tahap → umurnya hanya bisa dari Last Update.
+  Object.defineProperty(out, 'noStageDates', {value: rowsArr.length>0 && !rowsArr.some(r=>r.stageDates && Object.keys(r.stageDates).length)});
+  SAMPLE_STATUSES.forEach(st=>{
+    const isDone = st==='Sent to WBN';
+    const byDpo = {};
+    rowsArr.forEach(r=>{
+      if(r.status!==st || !r.dpo || r.dpo==='-') return;
+      const sd = r.stageDates || {};
+      let days = null, since = null;
+      if(isDone){
+        const a = sd['Ready on field'], b = sd['Sent to WBN'] || r.updateDate;
+        if(a && b){ days = Math.max(0, daysBetween(a, b)); since = b; }
+      } else {
+        since = sd[st] || r.updateDate || null;
+        if(since) days = Math.max(0, daysBetween(since, today));
+      }
+      const k = sampleDpoKey(r);
+      const g = byDpo[k] ??= {key:k, dpo:r.dpo, contractor:r.contractor||'-', project:r.project, holes:[], days:null, since:null};
+      g.holes.push({holeId:r.holeId, days, since, totalSample:r.totalSample||0});
+      if(days!==null && (g.days===null || days>g.days)){ g.days = days; g.since = since; }
+    });
+    const list = Object.values(byDpo).sort((a,b)=>(b.days??-1)-(a.days??-1) || String(a.dpo).localeCompare(String(b.dpo)));
+    list.forEach(g=>g.holes.sort((a,b)=>(b.days??-1)-(a.days??-1) || String(a.holeId).localeCompare(String(b.holeId))));
+    const ages = list.map(g=>g.days).filter(d=>d!==null);
+    out[st] = {
+      isDone, list, dpoCount:list.length,
+      avg: ages.length ? round1(ages.reduce((a,b)=>a+b,0)/ages.length) : null,
+      max: ages.length ? Math.max(...ages) : null,
+      over: ages.filter(d=>d>SAMPLE_AGE_LIMIT).length
+    };
+  });
+  return out;
+}
+
+// Tabel "lama sample per tahap" — dipakai di Overview (klik → detail di panel) dan tab Sample (klik → tabel Detail DPO).
+function buildSampleAgingTableHTML(aging, activeStatus, clickFn){
+  const fmtD = v => v===null ? '-' : v;
+  let html = `<h4>⏱️ LAMA SAMPLE PER TAHAP (HARI) — batas ${SAMPLE_AGE_LIMIT} hari · klik baris untuk lihat DPO & Hole</h4>
+    <table><tr><th>Tahap</th><th>DPO</th><th>Rata-rata</th><th>Terlama</th><th>Lewat ${SAMPLE_AGE_LIMIT} hari</th></tr>`;
+  SAMPLE_STATUSES.forEach(st=>{
+    const a = aging[st];
+    const col = SAMPLE_STATUS_COLORS[st] || colors.muted;
+    const cls = v => a.isDone || v===null ? '' : sampleAgeClass(v);
+    html += `<tr class="row${activeStatus===st?' active':''}" onclick="${clickFn}('${st}')">
+      <td><span class="dot" style="background:${col}"></span>${st}${a.isDone?' <span style="color:#a89fd4;font-size:10px;">(lead time)</span>':''}</td>
+      <td>${a.dpoCount}</td>
+      <td class="${cls(a.avg)}">${fmtD(a.avg)}</td>
+      <td class="${cls(a.max)}">${fmtD(a.max)}</td>
+      <td class="${a.isDone?'':(a.over?'age-bad':'age-ok')}">${a.isDone?'-':(a.over?`${a.over} DPO`:'0')}</td></tr>`;
+  });
+  html += `</table><div class="field-note" style="margin-top:6px;">Lama = hari ini (${fmtDate(sampleTodayDate())}) − tanggal masuk tahap (per DPO diambil hole yang paling lama). Batas ${SAMPLE_AGE_LIMIT} hari: <span class="age-ok">hijau ≤ ${SAMPLE_AGE_LIMIT} hari</span>, <span class="age-bad">merah &gt; ${SAMPLE_AGE_LIMIT} hari</span>. Sent to WBN = lead time Ready on field → Sent to WBN (info saja).</div>`;
+  if(aging.noStageDates) html += `<div class="field-note age-bad" style="margin-top:4px;">⚠️ Data sample ini belum memuat tanggal per tahap — klik <b>🔄 Refresh Google Sheet</b> di tab Sample supaya lama per tahap dihitung akurat (sementara memakai Last Update).</div>`;
+  return html;
+}
+
+let ovSampleDetailStatus = null;
+function toggleOvSampleDetail(st){
+  if(!sampleRows || !sampleRows.length) return;
+  ovSampleDetailStatus = ovSampleDetailStatus===st ? null : st;
+  renderOverviewSampleAging();
+}
+function openSampleTabDrilldown(st){
+  showSampleDrilldown(st);
+}
+function renderOverviewSampleAging(){
+  const agingEl = document.getElementById('ov-sampleAging');
+  const detailEl = document.getElementById('ov-sampleDetail');
+  if(!agingEl || !detailEl) return;
+  document.querySelectorAll('#ov-sampleSummary .stat-card').forEach(c=>{
+    c.classList.toggle('active', !!ovSampleDetailStatus && c.dataset && c.dataset.status===ovSampleDetailStatus);
+  });
+  if(!sampleRows || !sampleRows.length){ agingEl.innerHTML=''; detailEl.style.display='none'; detailEl.innerHTML=''; return; }
+  const aging = computeSampleAging(getFilteredSampleRows());
+  agingEl.innerHTML = buildSampleAgingTableHTML(aging, ovSampleDetailStatus, 'toggleOvSampleDetail');
+
+  if(!ovSampleDetailStatus){ detailEl.style.display='none'; detailEl.innerHTML=''; return; }
+  const a = aging[ovSampleDetailStatus];
+  const col = SAMPLE_STATUS_COLORS[ovSampleDetailStatus] || colors.muted;
+  const holeTotal = a.list.reduce((n,g)=>n+g.holes.length,0);
+  let d = `<div class="hdr"><b style="color:${col}">${SAMPLE_STATUS_ICONS[ovSampleDetailStatus]||''} ${ovSampleDetailStatus} — ${a.dpoCount} DPO · ${holeTotal} hole</b>
+    <span style="display:flex;gap:6px;">
+      <button class="btn small secondary" onclick="openSampleTabDrilldown('${ovSampleDetailStatus}')">📋 Buka di tab Sample</button>
+      <button class="btn small secondary" onclick="toggleOvSampleDetail('${ovSampleDetailStatus}')">✕ Tutup</button>
+    </span></div><div class="list">`;
+  if(!a.list.length) d += '<div class="field-note">Tidak ada DPO di tahap ini.</div>';
+  a.list.forEach(g=>{
+    const daysTxt = g.days===null ? '-' : `${g.days} hari`;
+    const sinceTxt = g.since ? (a.isDone ? `dikirim ${fmtDate(g.since)}` : `sejak ${fmtDate(g.since)}`) : 'tanggal tahap kosong';
+    d += `<div class="dpo"><div class="top"><span class="id">${g.dpo}</span>
+        <span class="days ${a.isDone||g.days===null?'':sampleAgeClass(g.days)}">${a.isDone?'Lead time ':''}${daysTxt}</span></div>
+      <div class="meta">${g.contractor} · ${g.project} · ${g.holes.length} hole · ${sinceTxt}</div>
+      <div class="chips">${g.holes.map(h=>`<span class="chip${!a.isDone && h.days>SAMPLE_AGE_LIMIT?' over':''}">${h.holeId}${h.days!==null && h.days!==g.days ? `<small>${h.days} hr</small>` : ''}</span>`).join('')}</div></div>`;
+  });
+  d += '</div>';
+  detailEl.innerHTML = d;
+  detailEl.style.display = 'block';
+}
+
 // Overview panel: replaces the old Hole Summary with Sample Summary
 function renderOverviewSampleSummary(){
   const noteEl = document.getElementById('ov-sampleSummary-note');
@@ -3316,6 +3519,7 @@ function renderOverviewSampleSummary(){
   setVal('ss-droppoint','Droppoint RFC');
   setVal('ss-wbn','Sent to WBN');
   noteEl.style.display = counts ? 'none' : 'block';
+  renderOverviewSampleAging();
   const subEl = document.getElementById('ov-ht-subtitle-sample');
   const ctr = sampleContractorFilter ? ` — ${sampleContractorFilter}${sampleAutoFollowMain?' (ikut data OEE)':''}` : '';
   if(subEl) subEl.textContent = sampleProjectFilter ? `(jumlah DPO${ctr} — project: ${sampleProjectFilter})` : (sampleRows&&sampleRows.length ? `(jumlah DPO${ctr} — semua project)` : '(jumlah DPO)');
