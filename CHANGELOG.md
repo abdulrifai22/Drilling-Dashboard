@@ -3,6 +3,12 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.6.0
+- Perubahan: urutan Overview disusun ulang — bagian HARIAN (Production per Rig, Problem Distribution, Top Problem, AI Daily Insight) di atas, lalu Progres Hole/Sample/Trend, dan bagian 7 HARI TERAKHIR (Activity Composition, Downtime, Drilling Status) di bawah.
+- Tambahan: persentase Hole Cancel terhadap Drill Plan di kartu Hole Cancel (tab Hole Track & Overview) dan kolom "% Cancel" di tabel per sub-pit.
+- Tambahan: jumlah rig running per hari (rig dengan meter > 0) tampil sebagai batang di grafik Daily Production Trend (Overview & Production).
+- Tambahan: upload file Hole Plan project terpisah (mis. Holeplan_Staggered_KRENE4) di tab Hole Track — plan-nya menjadi sub-pit sendiri ("KRENE_4 Staggered"), dan hole Finish/Tracking/Cancel yang Hole ID-nya ada di plan tersebut otomatis masuk ke project itu. Plan disimpan dan dipakai lagi untuk upload berikutnya.
+
 ## Version 1.5.0
 - Tambahan: file Tracking Hole Finish harian sekarang menambal file Hole Finish lengkap (LIST HOLE FINISHED + Hole_Plan + Hole_Cancel) yang hanya dikirim BPMS tiap Rabu & Jumat — hole yang belum tercatat di file lengkap ditambahkan sebagai Finish, lengkap dengan sub-pit & koordinat dari Hole_Plan. Upload file lengkap berikutnya otomatis menjadi data dasar baru.
 - Tambahan: file Hole Finish yang diupload disimpan di aplikasi dan dimuat lagi saat aplikasi dibuka, jadi file lengkap hari Rabu/Jumat tetap ada di hari lain. Tombol "Hapus Data Tersimpan" untuk menghapusnya.
