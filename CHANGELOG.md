@@ -3,6 +3,10 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.9.0
+- Perubahan: rumus % Completion (Hole Track & Overview) = Hole Finish ÷ (Hole Plan − Hole Cancel) — hole yang dicancel tidak lagi dihitung sebagai pekerjaan yang harus diselesaikan. Rumus ditampilkan di kartu, judul kolom tabel per sub-pit, dan Export Excel.
+- Tambahan: koordinat lengkap X, Y, Z untuk setiap Hole ID — kolom Z di tabel detail Plan/Finish/Sisa/Cancel, di semua Export Excel Hole Track, dan di popup titik peta.
+
 ## Version 1.8.0
 - Tambahan: Daily Production Trend (Overview & Production) kini punya dua garis target dengan warna berbeda — "Target 24 m/Rig Running" (24 m × jumlah rig running, oranye-kuning) dan "Target Keseluruhan" (default 24 m × jumlah rig di lokasi, mis. 10 rig = 240 m, biru muda). Masing-masing bisa ditampilkan/disembunyikan lewat klik legend atau Settings, dan pilihannya tersimpan.
 - Tambahan: Settings → Pengaturan Target → "Garis Target — Daily Production Trend": atur nilai Target Keseluruhan (atau kembali ke otomatis) dan centang tampil/sembunyi tiap garis.
