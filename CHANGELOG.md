@@ -3,6 +3,12 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.8.0
+- Tambahan: Daily Production Trend (Overview & Production) kini punya dua garis target dengan warna berbeda — "Target 24 m/Rig Running" (24 m × jumlah rig running, oranye-kuning) dan "Target Keseluruhan" (default 24 m × jumlah rig di lokasi, mis. 10 rig = 240 m, biru muda). Masing-masing bisa ditampilkan/disembunyikan lewat klik legend atau Settings, dan pilihannya tersimpan.
+- Tambahan: Settings → Pengaturan Target → "Garis Target — Daily Production Trend": atur nilai Target Keseluruhan (atau kembali ke otomatis) dan centang tampil/sembunyi tiap garis.
+- Perubahan: kartu Hole Finish dan Hole Cancel (Hole Track & Overview) menampilkan persentase di samping angka, mis. 103 (26.8%), dengan warna berbeda dan keterangan "% dari Total Drill Plan" di bawahnya.
+- Tambahan: Export Excel di setiap fitur Hole Track — tabel per Sub-Pit, Hole Finish Harian, detail kartu Plan/Finish/Sisa/Cancel (semua baris), Hole Cancel & Finish Bentrok, data titik Peta — plus tombol "Export Semua (Excel)" yang menggabungkan semuanya dalam satu file.
+
 ## Version 1.7.0
 - Tambahan: tabel "Lama Sample per Tahap (hari)" di bawah Sample Summary (Overview) dan di tab Sample — jumlah DPO, rata-rata, terlama, dan jumlah DPO yang lewat batas 9 hari per tahap. Lama dihitung dari kolom tanggal tiap tahap di Google Sheet (hari ini − tanggal masuk tahap); Sent to WBN menampilkan lead time Ready on field → Sent to WBN.
 - Tambahan: klik kartu/baris status di Overview menampilkan daftar DPO beserta Hole ID dan lama hari langsung di panel (urut dari yang paling lama), dengan tombol ke tab Sample.
