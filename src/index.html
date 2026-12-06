@@ -816,6 +816,8 @@ body{
 .kpi .badge{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;}
 .kpi .val{font-size:31px;font-weight:800;line-height:1.1;}
 .kpi .unit{font-size:11.5px;color:var(--muted);font-weight:600;}
+.kpi .val .pct{font-size:.62em;font-weight:800;white-space:nowrap;}
+.kpi .pct-note{font-size:10.5px;font-weight:700;margin-top:3px;line-height:1.25;}
 .kpi .foot{font-size:11.5px;color:var(--muted);margin-top:-3px;}
 
 .grid{display:grid;grid-template-columns:1.3fr 1.3fr 1fr .7fr;gap:16px;margin-bottom:16px;align-items:stretch;}
@@ -1334,6 +1336,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
           <label class="btn" for="htFileInput">📂 Upload File Holes Finished (.xlsx)</label>
           <input type="file" id="htFileInput" accept=".xlsx,.xls,.csv">
           <button class="btn small secondary" id="htClearStoredBtn" style="display:none;" onclick="clearStoredHoleDetail()" title="Hapus file Hole Finish yang tersimpan di aplikasi">🗑️ Hapus Data Tersimpan</button>
+          <button class="btn small secondary" onclick="exportHoleTrackAllExcel()" title="Semua tabel Hole Track dalam satu file Excel (satu sheet per fitur)">📊 Export Semua (Excel)</button>
         </div>
         <div class="grp">
           <span class="upload-bar status">🏗️ Filter Kontraktor:</span>
@@ -1355,7 +1358,10 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
       <div class="panel" id="ht-drilldown-panel" style="display:none;margin-bottom:16px;"></div>
 
       <div class="panel" style="margin-bottom:16px;">
-        <h3>HOLE TRACKING PER SUB-PIT <span id="ht-subtitle">(estimasi otomatis dari data harian)</span></h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <h3 style="margin:0;">HOLE TRACKING PER SUB-PIT <span id="ht-subtitle">(estimasi otomatis dari data harian)</span></h3>
+          <button class="btn small secondary" onclick="exportHtSubpitExcel()">📊 Export Excel</button>
+        </div>
         <div class="field-note" id="ht-note">Isi kolom <b>Drill Plan</b> secara manual sesuai rencana jumlah hole per sub-pit — nilainya tersimpan otomatis di browser ini. Kolom lain dihitung otomatis dari data yang diupload.</div>
         <div class="table-wrap" style="margin-top:12px;"><table id="ht-table"></table></div>
       </div>
@@ -1389,6 +1395,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
             </select>
             <span class="upload-bar status" id="ht-opacityWrap">Transparansi: <input type="range" id="ht-krsOpacity" min="30" max="100" value="100" style="vertical-align:middle;width:90px;"></span>
             <button class="btn small secondary" id="exportMapBtn">🖼️ Export Peta (JPG)</button>
+            <button class="btn small secondary" onclick="exportHoleMapExcel()">📊 Export Data Peta (Excel)</button>
           </div>
         </div>
         <div class="upload-bar" style="margin-bottom:10px;">
@@ -1556,7 +1563,22 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
         <div class="settings-row">
           <button class="btn small secondary" id="st-resetTarget">↺ Reset Target ke Nilai dari File</button>
         </div>
-        <div class="field-note">Kedua kolom ini <b>independen</b> (tidak saling memengaruhi) — atur salah satu atau keduanya sesuai kebutuhan. <b>Target Production (total)</b> memengaruhi KPI <b>TARGET PRODUCTION</b> dan <b>ACHIEVEMENT</b>. Garis target pada chart <b>Daily Production Trend</b> dihitung otomatis = <b>24 m × jumlah rig running</b> hari itu (tidak terpengaruh pengaturan di sini). <b>Target per Rig</b> memengaruhi label & garis target pada chart <b>Production per Rig</b>. Nilai default diambil dari kolom "Target meters" pada file Excel — pengaturan di sini hanya untuk simulasi tampilan, tidak mengubah file asli.</div>
+        <div style="border-top:1px solid #2a2460;margin:6px 0 14px;"></div>
+        <h4 style="margin:0 0 10px;font-size:13px;">📈 Garis Target — Daily Production Trend</h4>
+        <div class="settings-row">
+          <label>Target Keseluruhan (meter/hari):</label>
+          <input type="number" id="st-trendTotalInput" class="inp" style="width:120px;" min="1" step="1" placeholder="otomatis">
+          <button class="btn small" id="st-applyTrendTotal">Terapkan</button>
+          <button class="btn small secondary" id="st-autoTrendTotal">↺ Otomatis (24 m × jumlah rig)</button>
+          <span class="field-note" id="st-trendTotalInfo"></span>
+        </div>
+        <div class="settings-row">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="st-showTrendRig"> <span style="color:#ffb020;font-weight:700;">- - -</span> Tampilkan garis <b>Target 24 m/Rig Running</b> (24 m × jumlah rig running — tetap)</label>
+        </div>
+        <div class="settings-row">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="st-showTrendTotal"> <span style="color:#4cc9f0;font-weight:700;">· · ·</span> Tampilkan garis <b>Target Keseluruhan</b></label>
+        </div>
+        <div class="field-note">Kedua kolom ini <b>independen</b> (tidak saling memengaruhi) — atur salah satu atau keduanya sesuai kebutuhan. <b>Target Production (total)</b> memengaruhi KPI <b>TARGET PRODUCTION</b> dan <b>ACHIEVEMENT</b>. Chart <b>Daily Production Trend</b> punya dua garis target sendiri: <b>Target 24 m/Rig Running</b> (24 m × jumlah rig running hari itu, tetap) dan <b>Target Keseluruhan</b> (diatur di bagian "Garis Target" di atas; default 24 m × jumlah rig di lokasi). Keduanya bisa ditampilkan/disembunyikan di sini atau dengan klik legend pada chart. <b>Target per Rig</b> memengaruhi label & garis target pada chart <b>Production per Rig</b>. Nilai default diambil dari kolom "Target meters" pada file Excel — pengaturan di sini hanya untuk simulasi tampilan, tidak mengubah file asli.</div>
       </div>
       <div class="panel" style="margin-bottom:14px;">
         <h3>📂 DATA</h3>
@@ -1601,21 +1623,79 @@ const colors = {blue:'#4361ee',green:'#1fd67a',red:'#ff4757',amber:'#ff7849',pur
 function trendHasRigs(trend){ return trend.some(t=>t.rigs!==undefined); }
 // Target harian di grafik trend = TREND_TARGET_PER_RIG × jumlah rig running hari itu.
 const TREND_TARGET_PER_RIG = 24;
-// Hijau = meter ≥ target, merah = di bawah target, abu-abu = tidak ada rig running (tidak ada target).
-function trendPointColor(t){
-  if(!t) return colors.muted;
-  if(!(t.target>0)) return colors.muted;
-  return t.m >= t.target ? colors.green : colors.red;
+// Dua garis target di grafik trend:
+//   1) Target per Rig Running  = 24 m × jumlah rig running hari itu (aturan tetap).
+//   2) Target Keseluruhan      = angka tetap per hari; default 24 m × jumlah rig di lokasi (mis. 10 rig → 240 m),
+//                                bisa diubah di Settings → Pengaturan Target.
+// Masing-masing bisa ditampilkan/disembunyikan (klik legend atau centang di Settings) — tersimpan permanen.
+const TREND_SETTINGS_KEY = 'trend_target_settings_v1';
+const TREND_RIG_LINE_COLOR = '#ffb020', TREND_TOTAL_LINE_COLOR = '#4cc9f0';
+let trendSettings = (()=>{
+  const def = {showRig:true, showTotal:true, totalTarget:null};
+  try{ return Object.assign(def, JSON.parse(localStorage.getItem(TREND_SETTINGS_KEY)||'{}')); }catch(e){ return def; }
+})();
+function saveTrendSettings(){ try{ localStorage.setItem(TREND_SETTINGS_KEY, JSON.stringify(trendSettings)); }catch(e){} }
+function trendTotalTarget(DATA){
+  if(trendSettings.totalTarget>0) return trendSettings.totalTarget;
+  return TREND_TARGET_PER_RIG * ((DATA && DATA.total_rig) || 0);
 }
-function trendTooltipLabel(trend){
+// Warna titik/garis Actual: dibandingkan dengan Target per Rig Running; kalau garis itu disembunyikan
+// dan hanya Target Keseluruhan yang tampil, dibandingkan dengan Target Keseluruhan.
+// Hijau = tercapai/lebih, merah = kurang, abu-abu = tidak ada rig running (tidak ada target).
+function trendPointColor(t, DATA){
+  if(!t) return colors.muted;
+  const useTotal = !trendSettings.showRig && trendSettings.showTotal;
+  const target = useTotal ? trendTotalTarget(DATA) : t.target;
+  if(!(target>0) || (!useTotal && !(t.rigs>0))) return colors.muted;
+  return t.m >= target ? colors.green : colors.red;
+}
+function trendTargetDatasets(DATA){
+  const total = trendTotalTarget(DATA);
+  return [
+    {label:`Target ${TREND_TARGET_PER_RIG} m/Rig Running`, trendKind:'rig', data:DATA.trend.map(t=>t.target),
+      borderColor:TREND_RIG_LINE_COLOR, backgroundColor:TREND_RIG_LINE_COLOR, borderDash:[6,4], borderWidth:2,
+      pointRadius:0, tension:0, stepped:'middle', hidden:!trendSettings.showRig, order:1},
+    {label:`Target Keseluruhan ${total.toLocaleString('id-ID')} m`, trendKind:'total', data:DATA.trend.map(()=>total),
+      borderColor:TREND_TOTAL_LINE_COLOR, backgroundColor:TREND_TOTAL_LINE_COLOR, borderDash:[2,3], borderWidth:2,
+      pointRadius:0, tension:0, hidden:!trendSettings.showTotal, order:2}
+  ];
+}
+// Klik legend = tampilkan/sembunyikan garis target, dan pilihan itu disimpan (sama dengan centang di Settings).
+function trendLegendOnClick(e, item, legend){
+  const ds = legend.chart.data.datasets[item.datasetIndex];
+  if(ds && (ds.trendKind==='rig' || ds.trendKind==='total')){
+    const nowVisible = !legend.chart.isDatasetVisible(item.datasetIndex);
+    if(ds.trendKind==='rig') trendSettings.showRig = nowVisible; else trendSettings.showTotal = nowVisible;
+    saveTrendSettings();
+    syncTrendSettingsUI();
+  }
+  Chart.defaults.plugins.legend.onClick.call(this, e, item, legend);
+}
+function trendTooltipLabel(trend, DATA){
   return ctx=>{
     const t = trend[ctx.dataIndex];
     const v = ctx.parsed.y;
     if(ctx.dataset.yAxisID==='yRig') return ` Rig Running: ${v}`;
-    if(ctx.datasetIndex===1) return ` Target: ${v} m (${t.rigs||0} rig × ${TREND_TARGET_PER_RIG} m)`;
-    const pct = t.target>0 ? ` — ${round1(t.m/t.target*100)}% dari target` : '';
-    return ` Actual: ${v} m${pct}`;
+    if(ctx.dataset.trendKind==='rig') return ` Target per Rig Running: ${v} m (${t.rigs||0} rig × ${TREND_TARGET_PER_RIG} m)`;
+    if(ctx.dataset.trendKind==='total') return ` Target Keseluruhan: ${v} m${trendSettings.totalTarget>0?' (diatur di Settings)':` (${TREND_TARGET_PER_RIG} m × ${(DATA&&DATA.total_rig)||0} rig)`}`;
+    const parts = [];
+    if(t.target>0) parts.push(`${round1(t.m/t.target*100)}% target rig running`);
+    const tot = trendTotalTarget(DATA);
+    if(tot>0) parts.push(`${round1(t.m/tot*100)}% target keseluruhan`);
+    return ` Actual: ${v} m${parts.length?' — '+parts.join(', '):''}`;
   };
+}
+function syncTrendSettingsUI(){
+  const inp = document.getElementById('st-trendTotalInput');
+  if(!inp) return;
+  inp.value = trendSettings.totalTarget>0 ? trendSettings.totalTarget : '';
+  inp.placeholder = currentDATA && currentDATA.total_rig ? `otomatis: ${trendTotalTarget(currentDATA)}` : 'otomatis';
+  document.getElementById('st-showTrendRig').checked = !!trendSettings.showRig;
+  document.getElementById('st-showTrendTotal').checked = !!trendSettings.showTotal;
+  const info = document.getElementById('st-trendTotalInfo');
+  if(info) info.textContent = trendSettings.totalTarget>0
+    ? `Dipakai: ${trendSettings.totalTarget} m/hari (diatur manual).`
+    : `Dipakai: otomatis ${TREND_TARGET_PER_RIG} m × jumlah rig di lokasi${currentDATA&&currentDATA.total_rig?` (saat ini ${currentDATA.total_rig} rig = ${trendTotalTarget(currentDATA)} m)`:''}.`;
 }
 function trendRigDataset(trend){
   return {type:'bar', label:'Rig Running', data:trend.map(t=>t.rigs||0), yAxisID:'yRig', order:3,
@@ -2526,15 +2606,15 @@ function renderOverview(DATA, sourceRows){
     data:{ labels:DATA.trend.map(t=>t.date), datasets:[
       {label:'Actual (m)',data:DATA.trend.map(t=>t.m),
         borderColor:colors.green, backgroundColor:colors.green, tension:.25,
-        segment:{ borderColor: ctx => trendPointColor(DATA.trend[ctx.p1DataIndex]) },
+        segment:{ borderColor: ctx => trendPointColor(DATA.trend[ctx.p1DataIndex], DATA) },
         pointRadius: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 6 : 3,
-        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : trendPointColor(DATA.trend[ctx.dataIndex]),
+        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : trendPointColor(DATA.trend[ctx.dataIndex], DATA),
         pointBorderColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? '#fff' : 'transparent',
         pointBorderWidth: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 2 : 0
       },
-      {label:`Target (${TREND_TARGET_PER_RIG} m × rig running)`,data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0,stepped:'middle'}
+      ...trendTargetDatasets(DATA)
     ].concat(trendHasRigs(DATA.trend) ? [trendRigDataset(DATA.trend)] : [])},
-    options:{ plugins:{legend:{position:'top',labels:{color:colors.muted,boxWidth:13,font:{size:13,weight:600}}}, tooltip:{callbacks:{label:trendTooltipLabel(DATA.trend)}}},
+    options:{ plugins:{legend:{position:'top',onClick:trendLegendOnClick,labels:{color:colors.muted,boxWidth:13,font:{size:13,weight:600}}}, tooltip:{callbacks:{label:trendTooltipLabel(DATA.trend, DATA)}}},
       scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45},grid:{display:false}}, y:{ticks:{color:colors.muted,font:{size:13,weight:600}},grid:{color:'#241f52'}}, ...(trendHasRigs(DATA.trend) ? {yRig:trendRigScale(DATA.trend)} : {}) } },
     plugins:[peakLabelPlugin(DATA.trend), rigCountLabelPlugin(DATA.trend)]
   });
@@ -2738,15 +2818,15 @@ function renderProduction(DATA){
     data:{ labels:DATA.trend.map(t=>t.date), datasets:[
       {label:'Actual (m)',data:DATA.trend.map(t=>t.m),
         borderColor:colors.green, backgroundColor:colors.green, tension:.25,
-        segment:{ borderColor: ctx => trendPointColor(DATA.trend[ctx.p1DataIndex]) },
+        segment:{ borderColor: ctx => trendPointColor(DATA.trend[ctx.p1DataIndex], DATA) },
         pointRadius: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 6 : 3,
-        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : trendPointColor(DATA.trend[ctx.dataIndex]),
+        pointBackgroundColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? colors.amber : trendPointColor(DATA.trend[ctx.dataIndex], DATA),
         pointBorderColor: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? '#fff' : 'transparent',
         pointBorderWidth: ctx => DATA.trend[ctx.dataIndex]?.isPeak ? 2 : 0
       },
-      {label:`Target (${TREND_TARGET_PER_RIG} m × rig running)`,data:DATA.trend.map(t=>t.target),borderColor:'#9086c4',borderDash:[6,4],pointRadius:0,tension:0,stepped:'middle'}
+      ...trendTargetDatasets(DATA)
     ].concat(trendHasRigs(DATA.trend) ? [trendRigDataset(DATA.trend)] : [])},
-    options:{ plugins:{legend:{position:'top',labels:{color:colors.muted}}, tooltip:{callbacks:{label:trendTooltipLabel(DATA.trend)}}},
+    options:{ plugins:{legend:{position:'top',onClick:trendLegendOnClick,labels:{color:colors.muted}}, tooltip:{callbacks:{label:trendTooltipLabel(DATA.trend, DATA)}}},
       scales:{ x:{ticks:{color:colors.muted,font:{size:11,weight:600},maxRotation:60,minRotation:45}}, y:{ticks:{color:colors.muted,font:{size:12,weight:600}},grid:{color:'#241f52'}}, ...(trendHasRigs(DATA.trend) ? {yRig:trendRigScale(DATA.trend)} : {}) } },
     plugins:[peakLabelPlugin(DATA.trend), rigCountLabelPlugin(DATA.trend)]
   });
@@ -3884,23 +3964,37 @@ function holeCancelPct(t){
   if(t.cancelPct!==undefined && t.cancelPct!==null) return t.hasPlan===false ? null : t.cancelPct;
   return (t.drillplan>0 && t.cancel!==undefined && t.cancel!==null) ? round1(t.cancel/t.drillplan*100) : null;
 }
+// % Hole Finish terhadap Drill Plan (null kalau tidak ada plan).
+function holeFinishPct(t){
+  if(t.hasPlan===false || !(t.drillplan>0)) return null;
+  return round1(t.holeFinish/t.drillplan*100);
+}
+const HOLE_FINISH_PCT_COLOR = '#4cc9f0', HOLE_CANCEL_PCT_COLOR = '#ffb020';
+// Angka kartu + persentase di sebelahnya, mis. "103 (26.8%)"; keterangan asal persentase di bawahnya.
+function holeCardValueHtml(k){
+  if(k.pct===null || k.pct===undefined) return `<div class="val" style="color:${k.color||'#fff'}">${k.val}</div>`;
+  return `<div class="val" style="color:${k.color||'#fff'}">${k.val} <span class="pct" style="color:${k.pctColor}">(${k.pct}%)</span></div>`;
+}
+function holeCardPctNoteHtml(k){
+  return (k.pct===null || k.pct===undefined) ? '' : `<div class="pct-note" style="color:${k.pctColor}">${k.pctNote}</div>`;
+}
 function buildSummaryCardsHtml(t){
   const color = t.pctComplete>=80?colors.green:(t.pctComplete>=50?colors.amber:colors.red);
   const noPlan = t.hasPlan===false, noCancel = t.hasCancel===false;
   const NA = {val:'-', unit:'tidak ada di file ini', color:colors.muted};
   const cards = [
     Object.assign({icon:'📋',label:'TOTAL DRILL PLAN',val:t.drillplan,unit:'HOLE'}, noPlan?NA:{}),
-    {icon:'✅',label:'HOLE FINISH',val:t.holeFinish,unit:'HOLE'},
+    {icon:'✅',label:'HOLE FINISH',val:t.holeFinish,unit:'HOLE',pct:holeFinishPct(t),pctColor:HOLE_FINISH_PCT_COLOR,pctNote:`% Hole Finish dari Total Drill Plan (${t.drillplan} hole)`},
     Object.assign({icon:'⏳',label:'SISA HOLE (REMAINING)',val:t.remainingHole,unit:'HOLE',color:t.remainingHole>0?colors.amber:colors.green}, noPlan?NA:{}),
-    Object.assign({icon:'❌',label:'HOLE CANCEL',val:(t.cancel!==undefined && t.cancel!==null) ? t.cancel : '-',unit:holeCancelPct(t)!==null ? `HOLE · ${holeCancelPct(t)}% DARI DRILL PLAN` : 'HOLE',color:t.cancel>0?colors.red:colors.muted}, noCancel?NA:{}),
+    Object.assign({icon:'❌',label:'HOLE CANCEL',val:(t.cancel!==undefined && t.cancel!==null) ? t.cancel : '-',unit:'HOLE',pct:holeCancelPct(t),pctColor:HOLE_CANCEL_PCT_COLOR,pctNote:`% Hole Cancel dari Total Drill Plan (${t.drillplan} hole)`,color:t.cancel>0?colors.red:colors.muted}, noCancel?NA:{}),
     {icon:'📏',label:'TOTAL METER',val:t.meter.toLocaleString('id-ID'),unit:'METER'},
     Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:'DARI PLAN ACTUAL',color:color}, noPlan?NA:{}),
   ];
   return cards.map(k=>`
     <div class="kpi">
       <div class="top"><div class="badge" style="background:${(k.color||colors.blue)}22;color:${k.color||colors.blue}">${k.icon}</div>${k.label}</div>
-      <div class="val" style="color:${k.color||'#fff'}">${k.val}</div>
-      <div class="unit">${k.unit}</div>
+      ${holeCardValueHtml(k)}
+      <div class="unit">${k.unit}</div>${holeCardPctNoteHtml(k)}
     </div>`).join('');
 }
 
@@ -4440,7 +4534,9 @@ function renderHoleDailyPanel(){
   const list = days.map(d=>byKey[dateKey(d)]);
   const tot = list.reduce((a,g)=>({holes:a.holes+g.holes, meter:a.meter+g.meter, fromTracking:a.fromTracking+g.fromTracking}), {holes:0, meter:0, fromTracking:0});
   const anyTracking = holeDetailData.merge && holeDetailData.merge.trackingFile;
-  let html = `<h3 style="margin:0 0 6px;">📅 HOLE FINISH HARIAN <span>(7 hari terakhir s/d ${fmtDate(last)}${holeDetailContractor?' — '+holeDetailContractor:''}${htSubpitFilter?' — '+htSubpitFilter:''})</span></h3>`;
+  let html = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+    <h3 style="margin:0;">📅 HOLE FINISH HARIAN <span>(7 hari terakhir s/d ${fmtDate(last)}${holeDetailContractor?' — '+holeDetailContractor:''}${htSubpitFilter?' — '+htSubpitFilter:''})</span></h3>
+    <button class="btn small secondary" onclick="exportHoleDailyExcel()">📊 Export Excel</button></div>`;
   html += `<div class="field-note" style="margin-bottom:8px;">Dihitung dari tanggal finish tiap hole. Sumber: ${describeHoleDetailSource(holeDetailData) || 'file Hole Finish'}.</div>`;
   html += '<div class="table-wrap"><table><tr><th>Tanggal</th><th>Hole Finish</th><th>Meter</th><th>Rig</th>' + (anyTracking?'<th>Dari Tracking</th>':'') + '</tr>';
   list.forEach(g=>{
@@ -4817,17 +4913,17 @@ function buildClickableSummaryCardsHtml(t){
   const NA = {val:'-', unit:'tidak ada di file ini', color:colors.muted, key:null};
   const cards = [
     Object.assign({icon:'📋',label:'TOTAL DRILL PLAN',val:t.drillplan,unit:'HOLE — klik untuk detail',key:'plan'}, noPlan?NA:{}),
-    {icon:'✅',label:'HOLE FINISH',val:t.holeFinish,unit:'HOLE — klik untuk detail',key:'finish'},
+    {icon:'✅',label:'HOLE FINISH',val:t.holeFinish,unit:'HOLE — klik untuk detail',key:'finish',pct:holeFinishPct(t),pctColor:HOLE_FINISH_PCT_COLOR,pctNote:`% Hole Finish dari Total Drill Plan (${t.drillplan} hole)`},
     Object.assign({icon:'⏳',label:'SISA HOLE (REMAINING)',val:t.remainingHole,unit:'HOLE — klik untuk detail',color:t.remainingHole>0?colors.amber:colors.green,key:'remaining'}, noPlan?NA:{}),
-    Object.assign({icon:'❌',label:'HOLE CANCEL',val:t.cancel,unit:holeCancelPct(t)!==null ? `HOLE · ${holeCancelPct(t)}% DARI DRILL PLAN — klik untuk detail` : 'HOLE — klik untuk detail',color:t.cancel>0?colors.red:colors.muted,key:'cancel'}, noCancel?NA:{}),
+    Object.assign({icon:'❌',label:'HOLE CANCEL',val:t.cancel,unit:'HOLE — klik untuk detail',pct:holeCancelPct(t),pctColor:HOLE_CANCEL_PCT_COLOR,pctNote:`% Hole Cancel dari Total Drill Plan (${t.drillplan} hole)`,color:t.cancel>0?colors.red:colors.muted,key:'cancel'}, noCancel?NA:{}),
     {icon:'📏',label:'TOTAL METER',val:t.meter.toLocaleString('id-ID'),unit:'METER (depth hole finished)'},
     Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:'DARI DRILL PLAN',color:color}, noPlan?NA:{}),
   ];
   return cards.map(k=>`
     <div class="kpi"${k.key?` style="cursor:pointer;" onclick="showHoleDrilldown('${k.key}')"`:''}>
       <div class="top"><div class="badge" style="background:${(k.color||colors.blue)}22;color:${k.color||colors.blue}">${k.icon}</div>${k.label}</div>
-      <div class="val" style="color:${k.color||'#fff'}">${k.val}</div>
-      <div class="unit">${k.unit}</div>
+      ${holeCardValueHtml(k)}
+      <div class="unit">${k.unit}</div>${holeCardPctNoteHtml(k)}
     </div>`).join('');
 }
 
@@ -4855,6 +4951,7 @@ function renderHoleDrilldownPanel(){
   let html = `<div style="display:flex;justify-content:flex-end;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
       <div style="display:flex;gap:8px;">
         <button class="btn small secondary" onclick="exportHoleDrilldownJPG()">🖼️ Export JPG</button>
+        <button class="btn small secondary" onclick="exportHoleDrilldownExcel()">📊 Export Excel</button>
         <button class="btn small secondary" onclick="closeHoleDrilldown()">✕ Tutup</button>
       </div>
     </div>`;
@@ -4909,6 +5006,162 @@ function exportHoleDrilldownJPG(){
     console.error(err);
     alert('Gagal membuat gambar: '+err.message);
   });
+}
+
+/* ---------- Export Excel — fitur-fitur tab Hole Track ---------- */
+function htExportSuffix(){
+  const parts = [];
+  if(holeDetailData && holeDetailContractor) parts.push(holeDetailContractor);
+  parts.push((htSubpitFilter||'Semua_Subpit').replaceAll(' ','_'));
+  parts.push(currentDATA ? currentDATA.report_date.replaceAll(' ','_') : 'export');
+  return parts.join('_');
+}
+function htWriteWorkbook(sheets, fileBase){
+  const wb = XLSX.utils.book_new();
+  sheets.forEach(sh=>{
+    const ws = XLSX.utils.json_to_sheet(sh.rows.length ? sh.rows : [{'Keterangan':'Tidak ada data'}]);
+    const keys = sh.rows.length ? Object.keys(sh.rows[0]) : ['Keterangan'];
+    ws['!cols'] = keys.map(k=>({wch: Math.min(45, Math.max(10, String(k).length+2, ...sh.rows.slice(0,300).map(r=>String(r[k]??'').length+2)))}));
+    XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0,31));
+  });
+  XLSX.writeFile(wb, `${fileBase}_${htExportSuffix()}.xlsx`);
+}
+const htFmtD = v => { const d = toDateOnly(v); return d ? fmtDate(d) : '-'; };
+function htNum(v){ return (v===null || v===undefined || v==='') ? '-' : v; }
+
+// Ringkasan (kartu) + tabel per sub-pit — mendukung ketiga mode (file detail / file ringkasan lama / estimasi).
+function exportHtSubpitExcel(){
+  if(holeDetailData){
+    const row = (label, d)=>({
+      'Sub-Pit': label,
+      'Drill Plan': d.hasPlan ? d.drillplan : '-',
+      'Hole Finish': d.holeFinish,
+      '% Hole Finish (dari Drill Plan)': holeFinishPct(d)!==null ? holeFinishPct(d) : '-',
+      'Hole Cancel': d.hasCancel ? d.cancel : '-',
+      '% Hole Cancel (dari Drill Plan)': d.hasPlan && d.hasCancel && d.drillplan>0 ? d.cancelPct : '-',
+      'Total Meter': d.meter,
+      'Sisa Hole': d.hasPlan ? d.remainingHole : '-',
+      '% Completion': d.hasPlan ? d.pctComplete : '-'
+    });
+    const rows = computeHoleDetailPerSubpit().map(d=>row(d.subpit, d));
+    rows.push(row('TOTAL KESELURUHAN', computeHoleDetailTotals(holeDetailData, '')));
+    const sheets = [{name:'Per Sub-Pit', rows}];
+    if(htSubpitFilter) sheets.unshift({name:'Ringkasan '+htSubpitFilter, rows:[row(htSubpitFilter, computeHoleDetailTotals(holeDetailData, htSubpitFilter))]});
+    htWriteWorkbook(sheets, 'Hole_Tracking_per_SubPit');
+    return;
+  }
+  // mode lain: ambil langsung isi tabel (raw → angka "1.234" tidak berubah jadi 1,234)
+  const table = document.getElementById('ht-table');
+  if(!table) return;
+  const ws = XLSX.utils.table_to_sheet(table, {raw:true});
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Per Sub-Pit');
+  XLSX.writeFile(wb, `Hole_Tracking_per_SubPit_${htExportSuffix()}.xlsx`);
+}
+
+function exportHoleDailyExcel(){
+  if(!holeDetailData) return;
+  const rows = htSubpitFilter ? holeDetailData.finished.filter(r=>r.subpit===htSubpitFilter) : holeDetailData.finished;
+  const last = maxHoleFinishDate(rows);
+  if(!last) return;
+  const byKey = {}, days = [];
+  for(let i=6;i>=0;i--){ const d = new Date(last); d.setDate(d.getDate()-i); days.push(d); byKey[dateKey(d)] = {date:d, holes:[], meter:0, fromTracking:0, rigs:new Set()}; }
+  rows.forEach(r=>{
+    const d = toDateOnly(r.finishDate); const g = d && byKey[dateKey(d)];
+    if(!g) return;
+    g.holes.push(r); g.meter += (r.depth||0); if(r.fromTracking) g.fromTracking++; if(r.rig) g.rigs.add(r.rig);
+  });
+  const sum = days.map(d=>{ const g = byKey[dateKey(d)]; return {
+    'Tanggal': fmtDate(g.date), 'Hole Finish': g.holes.length, 'Meter': g.meter,
+    'Rig': g.rigs.size ? Array.from(g.rigs).sort().join(', ') : '-', 'Dari Tracking': g.fromTracking }; });
+  sum.push({'Tanggal':'TOTAL 7 HARI', 'Hole Finish':sum.reduce((a,r)=>a+r['Hole Finish'],0), 'Meter':sum.reduce((a,r)=>a+r['Meter'],0), 'Rig':'', 'Dari Tracking':sum.reduce((a,r)=>a+r['Dari Tracking'],0)});
+  const det = [];
+  days.forEach(d=>byKey[dateKey(d)].holes.forEach(r=>det.push({
+    'Tanggal Finish': fmtDate(d), 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'Rig': r.rig||'-',
+    'Depth (m)': htNum(r.depth), 'DPO': r.dpo||'-', 'Sumber': r.fromTracking ? 'Tracking' : 'File lengkap'})));
+  htWriteWorkbook([{name:'Ringkasan Harian', rows:sum}, {name:'Detail Hole', rows:det}], 'Hole_Finish_Harian');
+}
+
+function exportHoleConflictExcel(){
+  const list = holeDetailData ? computeHoleCancelFinishConflicts(holeDetailData, htSubpitFilter) : [];
+  htWriteWorkbook([{name:'Cancel vs Finish Bentrok', rows:list.map(x=>({
+    'Hole ID': x.holeId, 'Sub-Pit': x.subpit||'-', 'Tanggal Cancel': htFmtD(x.cancelDate), 'Remark Cancel': x.cancelRemark||'-',
+    'Tanggal Finish': htFmtD(x.finishDate), 'Depth': htNum(x.depth)}))}], 'Hole_Cancel_Finish_Bentrok');
+}
+
+function holeDrilldownRows(category){
+  const src = category==='plan' ? holeDetailData.plan
+    : category==='finish' ? holeDetailData.finished
+    : category==='remaining' ? computeRemainingHoleList(holeDetailData, htSubpitFilter)
+    : holeDetailData.cancel;
+  return (category==='remaining') ? src : (htSubpitFilter ? src.filter(r=>r.subpit===htSubpitFilter) : src);
+}
+function holeExcelRow(cat, r, i){
+  const o = {'No.': i+1, 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'X': htNum(r.x), 'Y': htNum(r.y)};
+  if(cat==='finish'){
+    Object.assign(o, {'Depth (m)': htNum(r.depth), 'DPO': r.dpo||'-', 'Rig': r.rig||'-', 'Finish Date': htFmtD(r.finishDate),
+      'Total Sample': htNum(r.totalSample), 'Recovery (%)': htNum(r.recovery), 'Sumber': r.fromTracking ? 'Tracking' : 'File lengkap'});
+  } else if(cat==='cancel'){
+    Object.assign(o, {'Tanggal Cancel': htFmtD(r.date), 'Remark': r.remark||'-'});
+  } else {
+    Object.assign(o, {'Min Depth': htNum(r.minDepth), 'Remark': r.remark||'-'});
+  }
+  return o;
+}
+// Detail kartu (Plan/Finish/Sisa/Cancel) — semua baris, tidak dibatasi 500 seperti tampilan.
+function exportHoleDrilldownExcel(){
+  if(!htDrilldownCategory || !holeDetailData) return;
+  const cat = htDrilldownCategory;
+  const name = {plan:'Hole Plan', finish:'Hole Finish', cancel:'Hole Cancel', remaining:'Sisa Hole'}[cat];
+  htWriteWorkbook([{name, rows:holeDrilldownRows(cat).map((r,i)=>holeExcelRow(cat, r, i))}], 'Detail_'+name.replaceAll(' ','_'));
+}
+
+// Data titik peta: Hole Plan / Finish / Cancel (+ Rig Position kalau ada).
+function exportHoleMapExcel(){
+  const sheets = [];
+  if(holeDetailData){
+    sheets.push({name:'Hole Plan', rows:holeDrilldownRows('plan').map((r,i)=>holeExcelRow('plan', r, i))});
+    sheets.push({name:'Hole Finish', rows:holeDrilldownRows('finish').map((r,i)=>holeExcelRow('finish', r, i))});
+    sheets.push({name:'Hole Cancel', rows:holeDrilldownRows('cancel').map((r,i)=>holeExcelRow('cancel', r, i))});
+  }
+  if(rigPositionData && rigPositionData.points && rigPositionData.points.length){
+    sheets.push({name:'Rig Position', rows:rigPositionData.points.map((p,i)=>({
+      'No.': i+1, 'Rig ID': p.rigId||'-', 'Sub-Pit': p.subpit||'-', 'X': htNum(p.x), 'Y': htNum(p.y),
+      'Tanggal': htFmtD(p.date), 'Keterangan': p.note||p.remark||'-'}))});
+  }
+  if(!sheets.length){ alert('Belum ada data peta untuk diexport — upload file Hole Finish (atau Rig Position) dulu.'); return; }
+  htWriteWorkbook(sheets, 'Data_Peta_Hole');
+}
+
+// Semua fitur Hole Track dalam satu file Excel (satu sheet per fitur).
+function exportHoleTrackAllExcel(){
+  if(!holeDetailData){ exportHtSubpitExcel(); return; }
+  const per = computeHoleDetailPerSubpit().map(d=>({
+    'Sub-Pit': d.subpit, 'Drill Plan': d.hasPlan?d.drillplan:'-', 'Hole Finish': d.holeFinish,
+    '% Hole Finish (dari Drill Plan)': holeFinishPct(d)!==null?holeFinishPct(d):'-', 'Hole Cancel': d.hasCancel?d.cancel:'-',
+    '% Hole Cancel (dari Drill Plan)': d.hasPlan&&d.hasCancel&&d.drillplan>0?d.cancelPct:'-', 'Total Meter': d.meter,
+    'Sisa Hole': d.hasPlan?d.remainingHole:'-', '% Completion': d.hasPlan?d.pctComplete:'-'}));
+  const g = computeHoleDetailTotals(holeDetailData, '');
+  per.push({'Sub-Pit':'TOTAL KESELURUHAN', 'Drill Plan': g.hasPlan?g.drillplan:'-', 'Hole Finish': g.holeFinish,
+    '% Hole Finish (dari Drill Plan)': holeFinishPct(g)!==null?holeFinishPct(g):'-', 'Hole Cancel': g.hasCancel?g.cancel:'-',
+    '% Hole Cancel (dari Drill Plan)': g.hasPlan&&g.hasCancel&&g.drillplan>0?g.cancelPct:'-', 'Total Meter': g.meter,
+    'Sisa Hole': g.hasPlan?g.remainingHole:'-', '% Completion': g.hasPlan?g.pctComplete:'-'});
+  const rec = computeHoleFinishReconciliation(htSubpitFilter).map(r=>({
+    'Rig ID': r.rig, 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'Status OEE': r.inOEE?'Finished':'-',
+    'Status File Hole Finish': r.inFile?'Finished':'-', 'Keterangan': r.ok?'Cocok':r.issue}));
+  const conf = computeHoleCancelFinishConflicts(holeDetailData, htSubpitFilter).map(x=>({
+    'Hole ID': x.holeId, 'Sub-Pit': x.subpit||'-', 'Tanggal Cancel': htFmtD(x.cancelDate), 'Remark Cancel': x.cancelRemark||'-',
+    'Tanggal Finish': htFmtD(x.finishDate), 'Depth': htNum(x.depth)}));
+  const sheets = [
+    {name:'Per Sub-Pit', rows:per},
+    {name:'Hole Plan', rows:holeDrilldownRows('plan').map((r,i)=>holeExcelRow('plan', r, i))},
+    {name:'Hole Finish', rows:holeDrilldownRows('finish').map((r,i)=>holeExcelRow('finish', r, i))},
+    {name:'Sisa Hole', rows:holeDrilldownRows('remaining').map((r,i)=>holeExcelRow('remaining', r, i))},
+    {name:'Hole Cancel', rows:holeDrilldownRows('cancel').map((r,i)=>holeExcelRow('cancel', r, i))},
+    {name:'Hole Finish per Rig', rows:rec}
+  ];
+  if(conf.length) sheets.push({name:'Cancel vs Finish Bentrok', rows:conf});
+  htWriteWorkbook(sheets, 'Hole_Track_Lengkap');
 }
 
 function renderHoleTrackingDetail(){
@@ -5057,6 +5310,7 @@ function renderHoleCancelFinishConflictPanel(){
   if(!conflicts.length){ panel.style.display = 'none'; panel.innerHTML = ''; return; }
   let html = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
       <h3 style="margin:0;color:${colors.amber};">⚠️ Hole Cancel & Hole Finish Bentrok <span>(${conflicts.length} Hole ID${htSubpitFilter?' — '+htSubpitFilter:''})</span></h3>
+      <button class="btn small secondary" onclick="exportHoleConflictExcel()">📊 Export Excel</button>
     </div>
     <div class="field-note" style="margin-bottom:10px;">Hole ID di bawah ini tercatat di sheet <b>Hole_Cancel</b>, tapi ternyata juga sudah muncul di <b>LIST HOLE FINISHED</b> — artinya hole ini sebenarnya sudah selesai dibor, tapi baris lamanya di Hole_Cancel lupa dihapus. Sistem otomatis <b>tidak menghitung hole ini sebagai Cancel</b> (supaya Sisa Hole tetap akurat), tapi sebaiknya baris ini dihapus juga dari sheet Hole_Cancel di file sumbernya.</div>
     <div class="table-wrap"><table><tr><th>Hole ID</th><th>Sub-Pit</th><th>Tanggal Cancel</th><th>Remark Cancel</th><th>Tanggal Finish</th><th>Depth</th></tr>`;
@@ -6081,6 +6335,7 @@ document.getElementById('dateSelect').addEventListener('change', renderFromSelec
 
 /* ---------- Settings: target overrides (per-rig and total are fully independent) ---------- */
 function syncTargetInputsDisplay(){
+  syncTrendSettingsUI();
   if(!currentDATA) return;
   document.getElementById('st-targetInput').value = currentDATA.per_rig_target;
   document.getElementById('st-targetTotalInput').value = currentDATA.target_m;
@@ -6097,6 +6352,25 @@ document.getElementById('st-applyTargetTotal').addEventListener('click', ()=>{
     syncTargetInputsDisplay();
   }
 });
+function rerenderAfterTrendSetting(){
+  syncTrendSettingsUI();
+  if(currentDATA && !usingDemo) renderFromSelectedDate();
+  else if(currentDATA && RENDERERS[activeTab]) RENDERERS[activeTab](currentDATA);
+}
+document.getElementById('st-applyTrendTotal').addEventListener('click', ()=>{
+  const v = Number(document.getElementById('st-trendTotalInput').value);
+  if(v>0){ trendSettings.totalTarget = v; saveTrendSettings(); rerenderAfterTrendSetting(); }
+});
+document.getElementById('st-autoTrendTotal').addEventListener('click', ()=>{
+  trendSettings.totalTarget = null; saveTrendSettings(); rerenderAfterTrendSetting();
+});
+document.getElementById('st-showTrendRig').addEventListener('change', e=>{
+  trendSettings.showRig = e.target.checked; saveTrendSettings(); rerenderAfterTrendSetting();
+});
+document.getElementById('st-showTrendTotal').addEventListener('change', e=>{
+  trendSettings.showTotal = e.target.checked; saveTrendSettings(); rerenderAfterTrendSetting();
+});
+syncTrendSettingsUI();
 document.getElementById('st-resetTarget').addEventListener('click', ()=>{
   targetOverride = null;
   targetTotalOverride = null;
