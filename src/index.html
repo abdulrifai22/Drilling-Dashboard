@@ -3978,6 +3978,11 @@ function holeCardValueHtml(k){
 function holeCardPctNoteHtml(k){
   return (k.pct===null || k.pct===undefined) ? '' : `<div class="pct-note" style="color:${k.pctColor}">${k.pctNote}</div>`;
 }
+function completionUnit(t){
+  return t.effectivePlan!==undefined
+    ? `FINISH ÷ (PLAN − CANCEL) = ${t.holeFinish} ÷ ${t.effectivePlan}`
+    : 'DARI DRILL PLAN';
+}
 function buildSummaryCardsHtml(t){
   const color = t.pctComplete>=80?colors.green:(t.pctComplete>=50?colors.amber:colors.red);
   const noPlan = t.hasPlan===false, noCancel = t.hasCancel===false;
@@ -3988,7 +3993,7 @@ function buildSummaryCardsHtml(t){
     Object.assign({icon:'⏳',label:'SISA HOLE (REMAINING)',val:t.remainingHole,unit:'HOLE',color:t.remainingHole>0?colors.amber:colors.green}, noPlan?NA:{}),
     Object.assign({icon:'❌',label:'HOLE CANCEL',val:(t.cancel!==undefined && t.cancel!==null) ? t.cancel : '-',unit:'HOLE',pct:holeCancelPct(t),pctColor:HOLE_CANCEL_PCT_COLOR,pctNote:`% Hole Cancel dari Total Drill Plan (${t.drillplan} hole)`,color:t.cancel>0?colors.red:colors.muted}, noCancel?NA:{}),
     {icon:'📏',label:'TOTAL METER',val:t.meter.toLocaleString('id-ID'),unit:'METER'},
-    Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:'DARI PLAN ACTUAL',color:color}, noPlan?NA:{}),
+    Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:t.effectivePlan!==undefined?completionUnit(t):'DARI PLAN ACTUAL',color:color}, noPlan?NA:{}),
   ];
   return cards.map(k=>`
     <div class="kpi">
@@ -4829,12 +4834,15 @@ function computeHoleDetailTotals(data, subpitFilter){
   const cancelCount = c.filter(r=>!conflicts.has(r.holeId)).length; // exclude holes that were actually finished
   const meter = f.reduce((a,r)=>a+(r.depth||0),0);
   const remainingHole = Math.max(drillplan - holeFinish - cancelCount, 0);
-  const pctComplete = drillplan>0 ? round1(holeFinish/drillplan*100) : 0;
+  // % Completion = Hole Finish ÷ (Hole Plan − Hole Cancel): hole yang dicancel tidak akan dibor,
+  // jadi tidak dihitung sebagai pekerjaan yang harus diselesaikan.
+  const effectivePlan = Math.max(drillplan - cancelCount, 0);
+  const pctComplete = effectivePlan>0 ? round1(holeFinish/effectivePlan*100) : 0;
   // File yang hanya berisi daftar Hole Finish (format BPMS) tidak punya Plan/Cancel —
   // tampilkan "-" alih-alih 0 / 0%, supaya tidak terbaca seolah progres 0%.
   const hasPlan = data.plan.length>0, hasCancel = !!(data.sheets && data.sheets.cancelSheet);
   const cancelPct = drillplan>0 ? round1(cancelCount/drillplan*100) : 0;
-  return {drillplan, holeFinish, cancel:cancelCount, cancelPct, meter, remainingHole, pctComplete, conflictCount:conflicts.size, hasPlan, hasCancel};
+  return {drillplan, holeFinish, cancel:cancelCount, cancelPct, meter, remainingHole, pctComplete, effectivePlan, conflictCount:conflicts.size, hasPlan, hasCancel};
 }
 
 function computeHoleDetailPerSubpit(){
@@ -4917,7 +4925,7 @@ function buildClickableSummaryCardsHtml(t){
     Object.assign({icon:'⏳',label:'SISA HOLE (REMAINING)',val:t.remainingHole,unit:'HOLE — klik untuk detail',color:t.remainingHole>0?colors.amber:colors.green,key:'remaining'}, noPlan?NA:{}),
     Object.assign({icon:'❌',label:'HOLE CANCEL',val:t.cancel,unit:'HOLE — klik untuk detail',pct:holeCancelPct(t),pctColor:HOLE_CANCEL_PCT_COLOR,pctNote:`% Hole Cancel dari Total Drill Plan (${t.drillplan} hole)`,color:t.cancel>0?colors.red:colors.muted,key:'cancel'}, noCancel?NA:{}),
     {icon:'📏',label:'TOTAL METER',val:t.meter.toLocaleString('id-ID'),unit:'METER (depth hole finished)'},
-    Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:'DARI DRILL PLAN',color:color}, noPlan?NA:{}),
+    Object.assign({icon:'🟢',label:'% COMPLETION',val:t.pctComplete+'%',unit:completionUnit(t),color:color}, noPlan?NA:{}),
   ];
   return cards.map(k=>`
     <div class="kpi"${k.key?` style="cursor:pointer;" onclick="showHoleDrilldown('${k.key}')"`:''}>
@@ -4960,23 +4968,23 @@ function renderHoleDrilldownPanel(){
   if(htDrilldownCategory==='remaining'){
     html += `<div class="field-note" style="margin-bottom:10px;">Hole ID di bawah ini ada di rencana (Hole Plan) tapi belum ditemukan di Hole Finish maupun Hole Cancel — artinya belum dikerjakan sama sekali.</div>`;
   }
-  html += '<div class="table-wrap" style="max-height:360px;"><table><tr><th>No.</th><th>Hole ID</th><th>Sub-Pit</th><th>X</th><th>Y</th>';
+  html += '<div class="table-wrap" style="max-height:360px;"><table><tr><th>No.</th><th>Hole ID</th><th>Sub-Pit</th><th>X</th><th>Y</th><th>Z</th>';
   const showSampleCols = htDrilldownCategory==='finish' && rows.some(r=>r.totalSample!=null || r.recovery!=null);
   if(htDrilldownCategory==='finish') html += '<th>Depth</th><th>DPO</th><th>Rig</th><th>Finish Date</th>' + (showSampleCols?'<th>Total Sample</th><th>Recovery (%)</th>':'');
   if(htDrilldownCategory==='cancel') html += '<th>Date</th><th>Remark</th>';
   if(htDrilldownCategory==='plan' || htDrilldownCategory==='remaining') html += '<th>Min Depth</th><th>Remark</th>';
   html += '</tr>';
   if(!rows.length){
-    html += `<tr><td colspan="9">Tidak ada data.</td></tr>`;
+    html += `<tr><td colspan="12">Tidak ada data.</td></tr>`;
   } else {
     rows.slice(0,500).forEach((r,i)=>{
-      html += `<tr><td>${i+1}</td><td><b>${r.holeId}</b>${r.fromTracking?' <span class="field-note">(tracking)</span>':''}</td><td>${r.subpit||'-'}</td><td>${r.x?.toFixed?r.x.toFixed(2):(r.x??'-')}</td><td>${r.y?.toFixed?r.y.toFixed(2):(r.y??'-')}</td>`;
+      html += `<tr><td>${i+1}</td><td><b>${r.holeId}</b>${r.fromTracking?' <span class="field-note">(tracking)</span>':''}</td><td>${r.subpit||'-'}</td><td>${r.x?.toFixed?r.x.toFixed(2):(r.x??'-')}</td><td>${r.y?.toFixed?r.y.toFixed(2):(r.y??'-')}</td><td>${r.z?.toFixed?r.z.toFixed(2):(r.z??'-')}</td>`;
       if(htDrilldownCategory==='finish'){ const fd = toDateOnly(r.finishDate); html += `<td>${r.depth??'-'}</td><td>${r.dpo||'-'}</td><td>${r.rig||'-'}</td><td>${fd?fmtDate(fd):'-'}</td>` + (showSampleCols?`<td>${r.totalSample??'-'}</td><td>${r.recovery??'-'}</td>`:''); }
       if(htDrilldownCategory==='cancel'){ const cd = toDateOnly(r.date); html += `<td>${cd?fmtDate(cd):'-'}</td><td>${r.remark||'-'}</td>`; }
       if(htDrilldownCategory==='plan' || htDrilldownCategory==='remaining') html += `<td>${r.minDepth??'-'}</td><td>${r.remark||'-'}</td>`;
       html += '</tr>';
     });
-    if(rows.length>500) html += `<tr><td colspan="9">... dan ${rows.length-500} baris lainnya (tampilan dibatasi 500 baris pertama)</td></tr>`;
+    if(rows.length>500) html += `<tr><td colspan="12">... dan ${rows.length-500} baris lainnya (tampilan dibatasi 500 baris pertama)</td></tr>`;
   }
   html += '</table></div></div>';
   panel.innerHTML = html;
@@ -5028,6 +5036,7 @@ function htWriteWorkbook(sheets, fileBase){
 }
 const htFmtD = v => { const d = toDateOnly(v); return d ? fmtDate(d) : '-'; };
 function htNum(v){ return (v===null || v===undefined || v==='') ? '-' : v; }
+function htCoord(v){ return (v===null || v===undefined || v==='' || isNaN(v)) ? '-' : Number(v).toFixed(2); }
 
 // Ringkasan (kartu) + tabel per sub-pit — mendukung ketiga mode (file detail / file ringkasan lama / estimasi).
 function exportHtSubpitExcel(){
@@ -5041,7 +5050,7 @@ function exportHtSubpitExcel(){
       '% Hole Cancel (dari Drill Plan)': d.hasPlan && d.hasCancel && d.drillplan>0 ? d.cancelPct : '-',
       'Total Meter': d.meter,
       'Sisa Hole': d.hasPlan ? d.remainingHole : '-',
-      '% Completion': d.hasPlan ? d.pctComplete : '-'
+      '% Completion (Finish ÷ (Plan − Cancel))': d.hasPlan ? d.pctComplete : '-'
     });
     const rows = computeHoleDetailPerSubpit().map(d=>row(d.subpit, d));
     rows.push(row('TOTAL KESELURUHAN', computeHoleDetailTotals(holeDetailData, '')));
@@ -5077,7 +5086,7 @@ function exportHoleDailyExcel(){
   sum.push({'Tanggal':'TOTAL 7 HARI', 'Hole Finish':sum.reduce((a,r)=>a+r['Hole Finish'],0), 'Meter':sum.reduce((a,r)=>a+r['Meter'],0), 'Rig':'', 'Dari Tracking':sum.reduce((a,r)=>a+r['Dari Tracking'],0)});
   const det = [];
   days.forEach(d=>byKey[dateKey(d)].holes.forEach(r=>det.push({
-    'Tanggal Finish': fmtDate(d), 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'Rig': r.rig||'-',
+    'Tanggal Finish': fmtDate(d), 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'X': htNum(r.x), 'Y': htNum(r.y), 'Z': htNum(r.z), 'Rig': r.rig||'-',
     'Depth (m)': htNum(r.depth), 'DPO': r.dpo||'-', 'Sumber': r.fromTracking ? 'Tracking' : 'File lengkap'})));
   htWriteWorkbook([{name:'Ringkasan Harian', rows:sum}, {name:'Detail Hole', rows:det}], 'Hole_Finish_Harian');
 }
@@ -5097,7 +5106,7 @@ function holeDrilldownRows(category){
   return (category==='remaining') ? src : (htSubpitFilter ? src.filter(r=>r.subpit===htSubpitFilter) : src);
 }
 function holeExcelRow(cat, r, i){
-  const o = {'No.': i+1, 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'X': htNum(r.x), 'Y': htNum(r.y)};
+  const o = {'No.': i+1, 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'X': htNum(r.x), 'Y': htNum(r.y), 'Z': htNum(r.z)};
   if(cat==='finish'){
     Object.assign(o, {'Depth (m)': htNum(r.depth), 'DPO': r.dpo||'-', 'Rig': r.rig||'-', 'Finish Date': htFmtD(r.finishDate),
       'Total Sample': htNum(r.totalSample), 'Recovery (%)': htNum(r.recovery), 'Sumber': r.fromTracking ? 'Tracking' : 'File lengkap'});
@@ -5140,12 +5149,12 @@ function exportHoleTrackAllExcel(){
     'Sub-Pit': d.subpit, 'Drill Plan': d.hasPlan?d.drillplan:'-', 'Hole Finish': d.holeFinish,
     '% Hole Finish (dari Drill Plan)': holeFinishPct(d)!==null?holeFinishPct(d):'-', 'Hole Cancel': d.hasCancel?d.cancel:'-',
     '% Hole Cancel (dari Drill Plan)': d.hasPlan&&d.hasCancel&&d.drillplan>0?d.cancelPct:'-', 'Total Meter': d.meter,
-    'Sisa Hole': d.hasPlan?d.remainingHole:'-', '% Completion': d.hasPlan?d.pctComplete:'-'}));
+    'Sisa Hole': d.hasPlan?d.remainingHole:'-', '% Completion (Finish ÷ (Plan − Cancel))': d.hasPlan?d.pctComplete:'-'}));
   const g = computeHoleDetailTotals(holeDetailData, '');
   per.push({'Sub-Pit':'TOTAL KESELURUHAN', 'Drill Plan': g.hasPlan?g.drillplan:'-', 'Hole Finish': g.holeFinish,
     '% Hole Finish (dari Drill Plan)': holeFinishPct(g)!==null?holeFinishPct(g):'-', 'Hole Cancel': g.hasCancel?g.cancel:'-',
     '% Hole Cancel (dari Drill Plan)': g.hasPlan&&g.hasCancel&&g.drillplan>0?g.cancelPct:'-', 'Total Meter': g.meter,
-    'Sisa Hole': g.hasPlan?g.remainingHole:'-', '% Completion': g.hasPlan?g.pctComplete:'-'});
+    'Sisa Hole': g.hasPlan?g.remainingHole:'-', '% Completion (Finish ÷ (Plan − Cancel))': g.hasPlan?g.pctComplete:'-'});
   const rec = computeHoleFinishReconciliation(htSubpitFilter).map(r=>({
     'Rig ID': r.rig, 'Hole ID': r.holeId, 'Sub-Pit': r.subpit||'-', 'Status OEE': r.inOEE?'Finished':'-',
     'Status File Hole Finish': r.inFile?'Finished':'-', 'Keterangan': r.ok?'Cocok':r.issue}));
@@ -5175,7 +5184,7 @@ function renderHoleTrackingDetail(){
   document.getElementById('htSummaryRow').innerHTML = buildClickableSummaryCardsHtml(totals);
 
   const perSub = computeHoleDetailPerSubpit();
-  let html = '<tr><th>Sub-Pit</th><th>Drill Plan</th><th>Hole Finish</th><th>Hole Cancel</th><th>% Cancel</th><th>Total Meter</th><th>Sisa Hole</th><th>% Completion</th></tr>';
+  let html = '<tr><th>Sub-Pit</th><th>Drill Plan</th><th>Hole Finish</th><th>Hole Cancel</th><th>% Cancel</th><th>Total Meter</th><th>Sisa Hole</th><th title="Hole Finish ÷ (Hole Plan − Hole Cancel)">% Completion<br><span style="font-size:10px;font-weight:600;color:#a89fd4;">Finish ÷ (Plan − Cancel)</span></th></tr>';
   perSub.forEach(d=>{
     const pc = pillColorForRemaining(d.remainingHole);
     const cc = d.pctComplete>=80?colors.green:(d.pctComplete>=50?colors.amber:colors.red);
@@ -5418,7 +5427,7 @@ function renderHoleMap(){
         const {lat, lon} = utmToLatLon(r.x, r.y, 52);
         if(isNaN(lat)||isNaN(lon)) return;
         const marker = L.circleMarker([lat,lon], {radius:5, color:color, weight:1, fillColor:color, fillOpacity:0.85})
-          .bindPopup(`<b>${labelPrefix}: ${r.holeId}</b><br>Sub-pit: ${r.subpit||'-'}${r.remark?`<br>Remark: ${r.remark}`:''}${r.depth!=null?`<br>Depth: ${r.depth} m`:''}`);
+          .bindPopup(`<b>${labelPrefix}: ${r.holeId}</b><br>Sub-pit: ${r.subpit||'-'}<br>X: ${htCoord(r.x)} · Y: ${htCoord(r.y)} · Z: ${htCoord(r.z)}${r.remark?`<br>Remark: ${r.remark}`:''}${r.depth!=null?`<br>Depth: ${r.depth} m`:''}`);
         marker.addTo(holeMapInstance);
         holeMapLayers.push(marker);
         bounds.push([lat,lon]);
