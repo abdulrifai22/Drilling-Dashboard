@@ -3,6 +3,9 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.9.1
+- Tambahan: filter "Sub-Pit / Project" di panel Hole Tracking Summary (Overview), termasuk project terpisah seperti "KRENE_4 Staggered". Filter ini tersinkron dengan filter Sub-Pit di tab Hole Track.
+
 ## Version 1.9.0
 - Perubahan: rumus % Completion (Hole Track & Overview) = Hole Finish ÷ (Hole Plan − Hole Cancel) — hole yang dicancel tidak lagi dihitung sebagai pekerjaan yang harus diselesaikan. Rumus ditampilkan di kartu, judul kolom tabel per sub-pit, dan Export Excel.
 - Tambahan: koordinat lengkap X, Y, Z untuk setiap Hole ID — kolom Z di tabel detail Plan/Finish/Sisa/Cancel, di semua Export Excel Hole Track, dan di popup titik peta.
