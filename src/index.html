@@ -772,6 +772,17 @@ body{
   appearance:none;-webkit-appearance:none;
 }
 .chip select.chip-select:focus{outline:none;}
+.chip select.chip-select option{background:#1b1640;color:#fff;}
+.type-rigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;}
+.type-rig-card{border:1px solid #2a2460;border-radius:10px;padding:10px 12px;cursor:pointer;background:#ffffff06;}
+.type-rig-card:hover{background:#ffffff0d;}
+.type-rig-card.active{outline:2px solid #9d4edd;outline-offset:-2px;}
+.type-rig-card .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.type-rig-card .nm{font-weight:800;font-size:13px;letter-spacing:.4px;}
+.type-rig-card .cnt{font-size:24px;font-weight:800;}
+.type-rig-card .meta{font-size:11px;color:#a89fd4;font-weight:600;margin-top:2px;}
+.type-rig-card .rigs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.type-rig-card .rigs span{font-size:11px;font-weight:700;border-radius:5px;padding:2px 6px;}
 
 .btn{
   background:var(--grad-brand);color:#fff;border:none;border-radius:8px;padding:10px 18px;
@@ -1059,7 +1070,11 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
             <div class="l">📍 LOCATION</div>
             <select id="ov-locationFilter" class="chip-select"><option value="">-- Pilih Lokasi --</option></select>
           </div>
-          <div class="chip"><div class="l">🧰 TYPE</div><div class="v" id="c-type">RDP</div></div>
+          <div class="chip" title="Type otomatis: hole yang Hole ID-nya ada di plan project (mis. Staggered) masuk ke Type itu, sisanya mengikuti kolom Type di file OEE (GCD).">
+            <div class="l">🧰 TYPE</div>
+            <select id="ov-typeFilter" class="chip-select"><option value="">Semua Type</option></select>
+            <span id="c-type" style="display:none;"></span>
+          </div>
         </div>
         <button class="btn secondary" id="fullscreenBtn">⛶ Fullscreen</button>
         <button class="btn" id="exportBtn">🖼️ Export JPG</button>
@@ -1093,6 +1108,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 
       <div id="ov-kpi-wrap">
         <div class="kpi-row" id="kpiRow"></div>
+        <div class="panel" id="ov-typeRigs" style="display:none;margin:0 0 16px;padding:12px 16px;"></div>
       </div>
 
       <div id="ov-filtered-content">
@@ -2360,7 +2376,7 @@ function computeHoles7(rows, reportDate, start7){
   return {Finished:finished, In_progress:inProgress, staleExcluded};
 }
 
-function buildDataForDate(rows, reportDate){
+function buildDataForDate(rows, reportDate, opts){
   const rKey = dateKey(reportDate);
   const start7 = new Date(reportDate); start7.setDate(start7.getDate()-6);
 
@@ -2370,7 +2386,7 @@ function buildDataForDate(rows, reportDate){
   // Rig membership is based on recent (7-day) activity rather than the entire history,
   // so a rig that has since moved to a different sub-pit no longer shows up under a
   // location it left behind (e.g. GGM-43 moving from BLE_2 to BLW_3).
-  let rigs = Array.from(new Set(win7Rows.map(r=>r.rig))).sort(naturalRigSort);
+  let rigs = (opts && opts.rigs && opts.rigs.length) ? opts.rigs.slice().sort(naturalRigSort) : Array.from(new Set(win7Rows.map(r=>r.rig))).sort(naturalRigSort);
   if(!rigs.length) rigs = Array.from(new Set(rows.map(r=>r.rig))).sort(naturalRigSort); // fallback for sparse data
 
   const prod_today = {}, target_today = {};
@@ -4472,6 +4488,7 @@ function buildEffectiveHoleDetail(entry){
   return Object.assign({}, base, {plan, finished, cancel: base.cancel.map(tag), redrill: (base.redrill||[]).map(tag), merge, projects: projInfo});
 }
 function rebuildHoleDetailByContractor(){
+  setTimeout(refreshWorkTypes, 0); // Type GCD/Staggered di Overview ikut plan project terbaru
   holeDetailByContractor = {};
   Object.keys(holeDetailStore).forEach(c=>{
     const eff = buildEffectiveHoleDetail(holeDetailStore[c]);
@@ -6083,6 +6100,129 @@ document.getElementById('dv-next').addEventListener('click', ()=>{ dv.page++; re
 /* =====================================================================
    TAB SWITCHING
 ===================================================================== */
+/* =====================================================================
+   TYPE OTOMATIS (GCD / Staggered / project lain)
+   ---------------------------------------------------------------------
+   Kolom "Type" di file OEE selalu GCD. Type sebenarnya ditentukan dari Hole ID:
+   hole yang ada di plan project (file Hole Plan Staggered yang diupload di tab
+   Hole Track) → Type project itu ("Staggered"); hole lain → Type dari file (GCD).
+   Baris tanpa DHID (Travel, TMS, Standby, Moving, dll.) ikut Type hole yang sedang
+   dikerjakan rig tsb: hole terakhir sebelumnya di hari yang sama (atau hole pertama
+   hari itu kalau belum ada), dan kalau hari itu rig tidak mengerjakan hole sama
+   sekali → Type hole terakhir rig tsb di hari sebelumnya.
+===================================================================== */
+let ovTypeFilter = '';
+function projectTypeName(label){
+  return String(label||'').replace(/^[A-Za-z]+[_\s-]?\d+\s+/,'').trim() || String(label||'Project');
+}
+function projectTypeByHoleId(contractor){
+  const map = {};
+  const add = st=>{ Object.entries((st && st.projects) || {}).forEach(([label, pr])=>{
+    const t = projectTypeName(label);
+    (pr.plan||[]).forEach(r=>{ if(r.holeId && !map[String(r.holeId).trim()]) map[String(r.holeId).trim()] = t; });
+  }); };
+  if(contractor && holeDetailStore[contractor]) add(holeDetailStore[contractor]);
+  else Object.values(holeDetailStore||{}).forEach(add);
+  return map;
+}
+function applyWorkTypes(rows){
+  rows = rows || allRows;
+  if(!rows || !rows.length) return;
+  const byCtr = {};
+  const typeOf = r=>{
+    const c = r.contractor ? String(r.contractor).trim().toUpperCase() : '';
+    const m = byCtr[c] ??= projectTypeByHoleId(holeDetailStore[c] ? c : '');
+    return r.dhid ? (m[String(r.dhid).trim()] || null) : null;
+  };
+  const baseType = r => (r.type && String(r.type).trim()) || 'GCD';
+  const byRig = {};
+  rows.forEach((r,i)=>{ (byRig[r.rig] ??= []).push(i); });
+  Object.values(byRig).forEach(idxs=>{
+    idxs.sort((a,b)=>(rows[a].date-rows[b].date) || (a-b)); // urutan file dipertahankan dalam satu hari
+    let carry = null; // Type hole terakhir rig ini (lintas hari)
+    let i = 0;
+    while(i<idxs.length){
+      const dk = dateKey(rows[idxs[i]].date);
+      let j = i; while(j<idxs.length && dateKey(rows[idxs[j]].date)===dk) j++;
+      const day = idxs.slice(i, j);
+      const holeType = k => rows[k].dhid ? (typeOf(rows[k]) || baseType(rows[k])) : null;
+      const firstHole = day.find(k=>rows[k].dhid);
+      let cur = firstHole!==undefined ? holeType(firstHole) : (carry || null);
+      day.forEach(k=>{
+        if(rows[k].dhid) cur = holeType(k);
+        rows[k].workType = cur || baseType(rows[k]);
+      });
+      if(firstHole!==undefined) carry = cur;
+      i = j;
+    }
+  });
+}
+function rigsOfTypeOn(rows, reportDate, type){
+  const k = dateKey(reportDate);
+  return Array.from(new Set(rows.filter(r=>dateKey(r.date)===k && (r.workType||r.type||'GCD')===type).map(r=>r.rig)));
+}
+function typeFilteredRows(rows){
+  return ovTypeFilter ? rows.filter(r=>(r.workType||r.type||'GCD')===ovTypeFilter) : rows;
+}
+function populateTypeFilter(){
+  const sel = document.getElementById('ov-typeFilter');
+  if(!sel) return;
+  const types = Array.from(new Set((allRows||[]).map(r=>r.workType||r.type).filter(Boolean))).sort((a,b)=>a==='GCD'?-1:b==='GCD'?1:a.localeCompare(b));
+  sel.innerHTML = '<option value="">Semua Type</option>' + types.map(t=>`<option value="${t}">${t}</option>`).join('');
+  if(!types.includes(ovTypeFilter)) ovTypeFilter = '';
+  sel.value = ovTypeFilter;
+}
+// Dipanggil setiap data OEE atau plan project berubah.
+function refreshWorkTypes(){
+  if(usingDemo || !allRows || !allRows.length) return;
+  applyWorkTypes(allRows);
+  populateTypeFilter();
+  if(currentDATA && activeTab==='overview') renderOverviewDispatch(currentDATA);
+}
+document.getElementById('ov-typeFilter').addEventListener('change', e=>{
+  ovTypeFilter = e.target.value;
+  if(currentDATA) renderOverviewDispatch(currentDATA);
+});
+function setOvTypeFilter(t){
+  ovTypeFilter = ovTypeFilter===t ? '' : t;
+  const sel = document.getElementById('ov-typeFilter');
+  if(sel) sel.value = ovTypeFilter;
+  if(currentDATA) renderOverviewDispatch(currentDATA);
+}
+// Ringkasan rig per Type pada tanggal laporan (lokasi terpilih, semua Type).
+function renderOverviewTypeRigs(locRows, reportDate){
+  const el = document.getElementById('ov-typeRigs');
+  if(!el) return;
+  const k = dateKey(reportDate);
+  const today = locRows.filter(r=>dateKey(r.date)===k);
+  const by = {};
+  today.forEach(r=>{
+    const t = r.workType || r.type || 'GCD';
+    const g = by[t] ??= {rigs:{}, m:0, holes:new Set()};
+    const rg = g.rigs[r.rig] ??= {m:0};
+    rg.m += (r.m||0); g.m += (r.m||0);
+    if(r.dhid) g.holes.add(r.dhid);
+  });
+  const types = Object.keys(by).sort((a,b)=>a==='GCD'?-1:b==='GCD'?1:a.localeCompare(b));
+  const hasProjects = Object.values(holeDetailStore||{}).some(st=>st && st.projects && Object.keys(st.projects).length);
+  if(!types.length || (types.length<2 && !hasProjects)){ el.style.display='none'; el.innerHTML=''; return; }
+  const col = t => t==='GCD' ? colors.blue : (t==='Staggered' ? '#c084fc' : colors.amber);
+  let html = `<div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+    <h3 style="margin:0;">🧰 RIG PER TYPE <span>(${fmtDate(reportDate)} — otomatis dari Hole ID vs plan project · klik untuk filter)</span></h3></div><div class="type-rigs">`;
+  types.forEach(t=>{
+    const g = by[t]; const rigs = Object.keys(g.rigs).sort(naturalRigSort);
+    const c = col(t);
+    html += `<div class="type-rig-card${ovTypeFilter===t?' active':''}" onclick="setOvTypeFilter('${t.replace(/'/g,"\\'")}')">
+      <div class="hd"><span class="nm" style="color:${c}">${t.toUpperCase()}</span><span class="cnt" style="color:${c}">${rigs.length} <span style="font-size:12px;">rig</span></span></div>
+      <div class="meta">${g.m.toLocaleString('id-ID')} m · ${g.holes.size} hole dikerjakan</div>
+      <div class="rigs">${rigs.map(r=>`<span style="background:${c}26;border:1px solid ${c}66;">${r}${g.rigs[r].m?` · ${g.rigs[r].m} m`:''}</span>`).join('')}</div></div>`;
+  });
+  html += '</div>';
+  if(!hasProjects) html += `<div class="field-note" style="margin-top:6px;">Upload file Hole Plan Staggered di tab Hole Track supaya hole Staggered terpisah dari GCD.</div>`;
+  el.innerHTML = html;
+  el.style.display = 'block';
+}
+
 function renderOverviewDispatch(DATA){
   const kpiWrap = document.getElementById('ov-kpi-wrap');
   const filteredContent = document.getElementById('ov-filtered-content');
@@ -6106,9 +6246,13 @@ function renderOverviewDispatch(DATA){
     filteredContent.style.display = 'block';
     filteredWeekly.style.display = 'block';
     emptyState.style.display = 'none';
-    const locRows = allRows.filter(r=>r.location===ovLocationFilter);
-    const ovData = buildDataForDate(locRows, DATA.report_date_obj);
+    const locAll = allRows.filter(r=>r.location===ovLocationFilter);
+    const locRows = typeFilteredRows(locAll);
+    // Filter Type aktif: rig yang dihitung = rig yang mengerjakan Type itu pada tanggal laporan
+    // (rig yang sudah pindah ke Type lain tidak dihitung sebagai standby di sini).
+    const ovData = buildDataForDate(locRows, DATA.report_date_obj, ovTypeFilter ? {rigs: rigsOfTypeOn(locAll, DATA.report_date_obj, ovTypeFilter)} : undefined);
     renderOverview(ovData, locRows);
+    renderOverviewTypeRigs(locAll, DATA.report_date_obj);
   }
   renderOverviewHoleTrackingSummary();
 }
@@ -6360,6 +6504,8 @@ function processWorkbook(workbook, filename){
 
   ovLocationFilter = '';
   populateLocationFilter();
+  applyWorkTypes(allRows);
+  populateTypeFilter();
   sampleAutoFollowMain = true;   // file OEE baru → data sample kembali mengikuti kontraktornya
   if(holeDetailData) htAutoFilterByMainContractor = true; // begitu juga file detail Hole Track
   logUpload('OEE Drilling', filename, rows.length);
