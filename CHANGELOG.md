@@ -5,6 +5,7 @@ Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.
 
 ## Version 1.9.1
 - Tambahan: filter "Sub-Pit / Project" di panel Hole Tracking Summary (Overview), termasuk project terpisah seperti "KRENE_4 Staggered". Filter ini tersinkron dengan filter Sub-Pit di tab Hole Track.
+- Tambahan: hole yang sedang dibor (status In_progress terakhir di data OEE, belum Finish/Cancel, tidak stale > 3 hari) dipetakan ke sub-pit/project lewat Hole ID di Hole Plan — hole di list Staggered masuk ke project Staggered. Tampil sebagai keterangan "⛏️ X hole sedang dibor" di kartu Sisa Hole, kolom "Sedang Dibor" di tabel per sub-pit, status di detail Sisa Hole (rig, meter, mulai dibor; tampil paling atas), dan di Export Excel.
 
 ## Version 1.9.0
 - Perubahan: rumus % Completion (Hole Track & Overview) = Hole Finish ÷ (Hole Plan − Hole Cancel) — hole yang dicancel tidak lagi dihitung sebagai pekerjaan yang harus diselesaikan. Rumus ditampilkan di kartu, judul kolom tabel per sub-pit, dan Export Excel.
