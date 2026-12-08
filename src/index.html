@@ -1129,7 +1129,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 
       <div class="ov-section-title">🎯 PROGRES HOLE, SAMPLE & TREND <span>— kumulatif</span></div>
       <div class="panel" id="ov-holetrack-panel" style="margin-bottom:16px;">
-        <h3>🎯 HOLE TRACKING SUMMARY <span id="ov-ht-subtitle">(upload file Hole Tracking di tab "Hole Track" untuk menampilkan ringkasan)</span></h3>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <h3 style="margin:0;">🎯 HOLE TRACKING SUMMARY <span id="ov-ht-subtitle">(upload file Hole Tracking di tab "Hole Track" untuk menampilkan ringkasan)</span></h3>
+          <div id="ov-ht-subpitWrap" style="display:none;align-items:center;gap:6px;">
+            <span class="upload-bar status">📍 Sub-Pit / Project:</span>
+            <select id="ov-ht-subpitFilter" class="sel"><option value="">Semua Sub-Pit</option></select>
+          </div>
+        </div>
         <div id="ov-ht-empty" class="field-note">Belum ada file Hole Tracking diupload.</div>
         <div class="kpi-row" id="ov-ht-cards" style="grid-template-columns:repeat(6,1fr);display:none;"></div>
       </div>
@@ -4168,10 +4174,34 @@ function renderHoleTracking(DATA, rows, reportDate){
   renderOverviewHoleTrackingSummary();
 }
 
+// Filter Sub-Pit di panel Overview (termasuk project terpisah seperti "KRENE_4 Staggered").
+// Nilainya sama dengan filter Sub-Pit di tab Hole Track — ganti di salah satu, keduanya ikut.
+function populateOvHtSubpitFilter(){
+  const wrap = document.getElementById('ov-ht-subpitWrap');
+  const sel = document.getElementById('ov-ht-subpitFilter');
+  if(!wrap || !sel) return;
+  if(!holeDetailData){ wrap.style.display = 'none'; return; }
+  const subpits = getHoleDetailSubpits();
+  sel.innerHTML = '<option value="">Semua Sub-Pit</option>' + subpits.map(s=>`<option value="${s}">${s}</option>`).join('');
+  sel.value = subpits.includes(htSubpitFilter) ? htSubpitFilter : '';
+  wrap.style.display = 'flex';
+}
+document.getElementById('ov-ht-subpitFilter').addEventListener('change', e=>{
+  htSubpitFilter = e.target.value;
+  const htSel = document.getElementById('ht-subpitFilter');
+  if(htSel) htSel.value = htSubpitFilter;
+  htDrilldownCategory = null;
+  saveFilterPrefs();
+  if(activeTab==='holetrack' && holeDetailData) renderHoleTrackingDetail();
+  renderOverviewHoleTrackingSummary();
+  updateSidebarBadges();
+});
+
 function renderOverviewHoleTrackingSummary(){
   const cardsEl = document.getElementById('ov-ht-cards');
   const emptyEl = document.getElementById('ov-ht-empty');
   const subEl = document.getElementById('ov-ht-subtitle');
+  populateOvHtSubpitFilter();
   if(holeDetailData){
     const t = computeHoleDetailTotals(holeDetailData, htSubpitFilter);
     cardsEl.innerHTML = buildSummaryCardsHtml(t);
