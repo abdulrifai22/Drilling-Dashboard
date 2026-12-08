@@ -3,6 +3,9 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.10.1
+- Perubahan: keterangan di kartu % Completion hanya menampilkan rumus "FINISH ÷ (PLAN − CANCEL)" tanpa angka pembaginya.
+
 ## Version 1.10.0
 - Tambahan: filter TYPE otomatis di bar atas Overview (Semua Type / GCD / Staggered). Type ditentukan dari Hole ID: hole yang ada di list Hole Plan Staggered (diupload di tab Hole Track) = Staggered, sisanya mengikuti kolom Type di file OEE (GCD). Baris tanpa Hole ID (Travel, TMS, Standby, dll.) ikut Type hole yang sedang dikerjakan rig tsb. Semua isi Overview (KPI, Production per Rig, Trend, Problem, Downtime) ikut terfilter; Total Rig hanya menghitung rig yang mengerjakan Type itu pada tanggal laporan.
 - Tambahan: panel "Rig per Type" di Overview — jumlah rig, daftar rig, meter, dan hole yang dikerjakan untuk GCD dan Staggered pada tanggal laporan; klik kartu untuk memfilter.
