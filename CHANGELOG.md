@@ -3,6 +3,10 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.10.0
+- Tambahan: filter TYPE otomatis di bar atas Overview (Semua Type / GCD / Staggered). Type ditentukan dari Hole ID: hole yang ada di list Hole Plan Staggered (diupload di tab Hole Track) = Staggered, sisanya mengikuti kolom Type di file OEE (GCD). Baris tanpa Hole ID (Travel, TMS, Standby, dll.) ikut Type hole yang sedang dikerjakan rig tsb. Semua isi Overview (KPI, Production per Rig, Trend, Problem, Downtime) ikut terfilter; Total Rig hanya menghitung rig yang mengerjakan Type itu pada tanggal laporan.
+- Tambahan: panel "Rig per Type" di Overview — jumlah rig, daftar rig, meter, dan hole yang dikerjakan untuk GCD dan Staggered pada tanggal laporan; klik kartu untuk memfilter.
+
 ## Version 1.9.2
 - Tambahan: hole yang sedang dibor (status In_progress terakhir di data OEE, belum Finish/Cancel, tidak stale > 3 hari) dipetakan ke sub-pit/project lewat Hole ID di Hole Plan — hole di list Staggered masuk ke project Staggered. Tampil sebagai keterangan "⛏️ X hole sedang dibor" di kartu Sisa Hole, kolom "Sedang Dibor" di tabel per sub-pit, status di detail Sisa Hole (rig, meter, mulai dibor; tampil paling atas), dan di Export Excel.
 
