@@ -4007,7 +4007,7 @@ function holeDrillingNote(t){
 }
 function completionUnit(t){
   return t.effectivePlan!==undefined
-    ? `FINISH ÷ (PLAN − CANCEL) = ${t.holeFinish} ÷ ${t.effectivePlan}`
+    ? 'FINISH ÷ (PLAN − CANCEL)'
     : 'DARI DRILL PLAN';
 }
 function buildSummaryCardsHtml(t){
