@@ -4414,7 +4414,7 @@ function parseProjectPlanWorkbook(workbook, fileName){
     const plan = raw.map(r=>{
       const nm = buildNormKeyMap(r);
       return {
-        holeId: getField(r,nm,'HoleID','Hole_ID','Hole Id'),
+        holeId: cleanHoleId(getField(r,nm,'HoleID','Hole_ID','Hole Id')),
         x: parseNumLoose(getField(r,nm,'X')), y: parseNumLoose(getField(r,nm,'Y')), z: parseNumLoose(getField(r,nm,'Z')),
         minDepth: parseNumLoose(getField(r,nm,'Depth Target','MinDepth','Mindepth')),
         remark: getField(r,nm,'Drill_Spac','Spacing','Remark')
@@ -4465,10 +4465,21 @@ function buildEffectiveHoleDetail(entry){
     return Object.assign({}, tr, {finished: tr.finished.map(tag), projects: projInfo,
       merge:{trackingOnly:true, trackingFile:entry.tracking.fileName, trackingDate:maxHoleFinishDate(tr.finished)}});
   }
-  const merge = {baseFile:entry.base.fileName, baseDate:maxHoleFinishDate(base.finished), added:0, addedNoPlan:0};
+  const merge = {baseFile:entry.base.fileName, baseDate:maxHoleFinishDate(base.finished), added:0, addedNoPlan:0, subpitFixed:[]};
   const basePlanIds = new Set(base.plan.map(r=>r.holeId));
   const plan = base.plan.map(tag).concat(projPlan.filter(r=>!basePlanIds.has(r.holeId)));
-  let finished = base.finished.map(tag);
+  // Hole_Plan jadi acuan sub-pit: kalau sub-pit sebuah hole di sheet Hole_Cancel / LIST HOLE FINISHED / Redrill
+  // berbeda (mis. tertulis KRENE_3 padahal di plan KRENE_4) atau kosong, pakai sub-pit dari plan — supaya
+  // Cancel, Sisa Hole & % Completion per sub-pit konsisten dengan rencana.
+  const planSubById = {};
+  plan.forEach(r=>{ if(r.holeId && r.subpit) planSubById[r.holeId] = r.subpit; });
+  const fixSub = sheet => r=>{
+    const ps = r.holeId && planSubById[r.holeId];
+    if(!ps || ps===r.subpit) return r;
+    merge.subpitFixed.push({holeId:r.holeId, sheet, from:r.subpit||'(kosong)', to:ps});
+    return Object.assign({}, r, {subpit:ps, subpitInFile:r.subpit||null});
+  };
+  let finished = base.finished.map(tag).map(fixSub('Hole Finish'));
   if(tr){
     // File lengkap + hole dari Tracking harian yang belum tercatat di file lengkap itu. Sub-pit & koordinat
     // hole tambahan diambil dari Hole_Plan / plan project (file Tracking tidak punya kolom sub-pit/X/Y).
@@ -4485,7 +4496,7 @@ function buildEffectiveHoleDetail(entry){
     merge.trackingDate = maxHoleFinishDate(tr.finished);
     finished = finished.concat(added);
   }
-  return Object.assign({}, base, {plan, finished, cancel: base.cancel.map(tag), redrill: (base.redrill||[]).map(tag), merge, projects: projInfo});
+  return Object.assign({}, base, {plan, finished, cancel: base.cancel.map(tag).map(fixSub('Hole Cancel')), redrill: (base.redrill||[]).map(tag).map(fixSub('Redrill')), merge, projects: projInfo});
 }
 function rebuildHoleDetailByContractor(){
   setTimeout(refreshWorkTypes, 0); // Type GCD/Staggered di Overview ikut plan project terbaru
@@ -4628,6 +4639,12 @@ function renderHoleDetailViews(){
   updateSidebarBadges();
 }
 
+// Hole ID dari Excel kadang ada spasi di depan/belakang ("KRG1009 ") — buang supaya tetap cocok antar sheet/file.
+function cleanHoleId(v){
+  if(v===null || v===undefined) return v;
+  const t = String(v).trim();
+  return t || null;
+}
 function parseHoleDetailWorkbook(workbook){
   // GGM: sheet "LIST HOLE FINISHED" (+ Hole_Plan / Hole_Cancel).
   // BPMS: satu sheet "Tracking Hole Finish" saja — tanpa Plan/Cancel/koordinat/sub-pit.
@@ -4643,7 +4660,7 @@ function parseHoleDetailWorkbook(workbook){
   const finished = getRows(finishedSheet).map(r=>{
     const nm = buildNormKeyMap(r);
     return {
-      holeId: getField(r,nm,'Hole Id','HoleId','Hole_ID'),
+      holeId: cleanHoleId(getField(r,nm,'Hole Id','HoleId','Hole_ID')),
       // BPMS tidak punya kolom sub-pit → pakai Deposit (mis. "KRENE") sebagai pengelompokan.
       subpit: getField(r,nm,'Sub-pit','Sub_pit','SUB-Pit','Deposit'),
       x: parseNumLoose(getField(r,nm,'X')), y: parseNumLoose(getField(r,nm,'Y')), z: parseNumLoose(getField(r,nm,'Z')),
@@ -4660,7 +4677,7 @@ function parseHoleDetailWorkbook(workbook){
   const plan = getRows(planSheet).map(r=>{
     const nm = buildNormKeyMap(r);
     return {
-      holeId: getField(r,nm,'HoleID','Hole_ID','HoleId'),
+      holeId: cleanHoleId(getField(r,nm,'HoleID','Hole_ID','HoleId')),
       subpit: getField(r,nm,'SUB-Pit','Sub_pit','Sub-pit'),
       x: parseNumLoose(getField(r,nm,'XP','X')), y: parseNumLoose(getField(r,nm,'YP','Y')), z: parseNumLoose(getField(r,nm,'ZP','Z')),
       remark: getField(r,nm,'Remark','Remarks'), minDepth: parseNumLoose(getField(r,nm,'MinDepth','Mindepth'))
@@ -4670,7 +4687,7 @@ function parseHoleDetailWorkbook(workbook){
   const cancel = getRows(cancelSheet).map(r=>{
     const nm = buildNormKeyMap(r);
     return {
-      holeId: getField(r,nm,'HoleId','Hole_ID'),
+      holeId: cleanHoleId(getField(r,nm,'HoleId','Hole_ID')),
       subpit: getField(r,nm,'Sub-pit','Sub_pit'),
       x: parseNumLoose(getField(r,nm,'X')), y: parseNumLoose(getField(r,nm,'Y')), z: parseNumLoose(getField(r,nm,'Z')),
       date: getField(r,nm,'Date'), remark: getField(r,nm,'Remark','Remarks')
@@ -4680,7 +4697,7 @@ function parseHoleDetailWorkbook(workbook){
   const redrill = getRows(redrillSheet).map(r=>{
     const nm = buildNormKeyMap(r);
     return {
-      holeId: getField(r,nm,'HoleId','Hole_ID'),
+      holeId: cleanHoleId(getField(r,nm,'HoleId','Hole_ID')),
       subpit: getField(r,nm,'Sub-pit','Sub_pit'),
       x: parseNumLoose(getField(r,nm,'X')), y: parseNumLoose(getField(r,nm,'Y')), z: parseNumLoose(getField(r,nm,'Z')),
       depth: parseNumLoose(getField(r,nm,'Depth(M)','Depth hole finished','Depth')),
@@ -5075,7 +5092,7 @@ function renderHoleDrilldownPanel(){
     html += `<tr><td colspan="12">Tidak ada data.</td></tr>`;
   } else {
     rows.slice(0,500).forEach((r,i)=>{
-      html += `<tr><td>${i+1}</td><td><b>${r.holeId}</b>${r.fromTracking?' <span class="field-note">(tracking)</span>':''}</td><td>${r.subpit||'-'}</td><td>${r.x?.toFixed?r.x.toFixed(2):(r.x??'-')}</td><td>${r.y?.toFixed?r.y.toFixed(2):(r.y??'-')}</td><td>${r.z?.toFixed?r.z.toFixed(2):(r.z??'-')}</td>`;
+      html += `<tr><td>${i+1}</td><td><b>${r.holeId}</b>${r.fromTracking?' <span class="field-note">(tracking)</span>':''}</td><td>${r.subpit||'-'}${r.subpitInFile!==undefined?` <span class="field-note" title="Sub-pit di file sumber">(di file: ${r.subpitInFile||'kosong'})</span>`:''}</td><td>${r.x?.toFixed?r.x.toFixed(2):(r.x??'-')}</td><td>${r.y?.toFixed?r.y.toFixed(2):(r.y??'-')}</td><td>${r.z?.toFixed?r.z.toFixed(2):(r.z??'-')}</td>`;
       if(htDrilldownCategory==='finish'){ const fd = toDateOnly(r.finishDate); html += `<td>${r.depth??'-'}</td><td>${r.dpo||'-'}</td><td>${r.rig||'-'}</td><td>${fd?fmtDate(fd):'-'}</td>` + (showSampleCols?`<td>${r.totalSample??'-'}</td><td>${r.recovery??'-'}</td>`:''); }
       if(htDrilldownCategory==='cancel'){ const cd = toDateOnly(r.date); html += `<td>${cd?fmtDate(cd):'-'}</td><td>${r.remark||'-'}</td>`; }
       if(htDrilldownCategory==='plan' || htDrilldownCategory==='remaining') html += `<td>${r.minDepth??'-'}</td><td>${r.remark||'-'}</td>`;
@@ -5290,6 +5307,11 @@ function renderHoleTrackingDetail(){
     : `(sumber: file detail hole${ctr} — semua sub-pit)`;
   document.getElementById('ht-note').innerHTML = `Data diambil dari daftar hole per-baris (sheet "${holeDetailData.sheets.finishedSheet||'-'}", "${holeDetailData.sheets.planSheet||'-'}", "${holeDetailData.sheets.cancelSheet||'-'}"). <b>Klik kartu Drill Plan / Hole Finish / Hole Cancel</b> untuk melihat daftar Hole ID beserta keterangannya. Total Meter dihitung dari kolom Depth hole finished.${holeDetailData.merge && holeDetailData.merge.trackingFile ? ` <b>Hole Finish = ${describeHoleDetailSource(holeDetailData)}</b> — hole tambahan dari Tracking ditandai <i>(tracking)</i> di detail Hole Finish.` : ''}`;
 
+  const fixed = (holeDetailData.merge && holeDetailData.merge.subpitFixed) || [];
+  if(fixed.length){
+    const list = fixed.map(f=>`${f.holeId} (${f.sheet}: ${f.from} → ${f.to})`).join(', ');
+    document.getElementById('ht-note').innerHTML += ` <span style="color:${colors.amber};">⚠️ <b>${fixed.length} hole</b> sub-pit-nya di file berbeda/kosong dibanding Hole_Plan, jadi disesuaikan ke sub-pit di Hole_Plan: ${list}. Sebaiknya kolom Sub_pit di file sumbernya juga diperbaiki.</span>`;
+  }
   const totals = computeHoleDetailTotals(holeDetailData, htSubpitFilter);
   document.getElementById('htSummaryRow').innerHTML = buildClickableSummaryCardsHtml(totals);
 
