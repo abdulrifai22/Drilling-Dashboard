@@ -3,6 +3,10 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.10.2
+- Perbaikan: sub-pit hole di sheet Hole_Cancel / LIST HOLE FINISHED / Redrill yang berbeda atau kosong dibanding Hole_Plan (mis. tertulis KRENE_3 padahal di plan KRENE-4) kini mengikuti sub-pit di Hole_Plan, sehingga Hole Cancel, Sisa Hole, dan % Completion per sub-pit benar (contoh KRENE_4: cancel 109 → 114, sisa hole 7 → 2). Hole yang disesuaikan ditampilkan sebagai peringatan di tab Hole Track dan ditandai "(di file: …)" di detail.
+- Perbaikan: spasi di depan/belakang Hole ID (mis. "KRG1009 ") dibuang otomatis supaya tetap cocok antar sheet dan file.
+
 ## Version 1.10.1
 - Perubahan: keterangan di kartu % Completion hanya menampilkan rumus "FINISH ÷ (PLAN − CANCEL)" tanpa angka pembaginya.
 
