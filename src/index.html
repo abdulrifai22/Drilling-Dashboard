@@ -919,6 +919,8 @@ canvas{max-width:100%;}
 
 .tab-panel{display:none;}
 .tab-panel.active{display:block;}
+/* Tab Konstruksi Camp: sembunyikan kontrol khusus OEE */
+body.camp-active .upload-bar, body.camp-active .topbar-right .chips{display:none !important;}
 
 .settings-row{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap;}
 .settings-row label{font-size:13.5px;color:var(--muted);min-width:230px;font-weight:600;}
@@ -1048,6 +1050,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
     <button class="item" data-tab="downtime"><span class="ic">⏱️</span><div>Downtime</div></button>
     <button class="item" data-tab="sample"><span class="ic">🧪</span><div>Sample</div></button>
     <button class="item" data-tab="holetrack"><span class="ic" style="position:relative;">🎯<span class="nav-badge" id="badge-holetrack"></span></span><div>Hole Track</div></button>
+    <button class="item" data-tab="camp"><span class="ic">🏗️</span><div>Konstruksi Camp</div></button>
     <button class="item" data-tab="analytics"><span class="ic" style="position:relative;">📊<span class="nav-badge" id="badge-analytics"></span></span><div>Analytics</div></button>
     <button class="item" data-tab="dataview"><span class="ic">🗂️</span><div>Data View</div></button>
     <button class="item" data-tab="pac"><span class="ic">🌍</span><div>All Contractor</div></button>
@@ -1568,6 +1571,9 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
         </div>
       </div>
     </div>
+
+    <!-- ================= KONSTRUKSI CAMP ================= -->
+    <div class="tab-panel" id="tab-camp"><div id="cp-host"></div></div>
 
     <div class="tab-panel" id="tab-settings">
       <div class="panel" style="margin-bottom:14px;">
@@ -6478,13 +6484,16 @@ const RENDERERS = {
   analytics: DATA=>renderAnalytics(DATA),
   dataview: ()=>{ populateDataViewFilters(); renderDataView(); renderDataQualityCheck(); },
   pac: ()=>renderPacDispatch(),
-  settings: DATA=>{ syncTargetInputsDisplay(); renderUploadHistory(); }
+  settings: DATA=>{ syncTargetInputsDisplay(); renderUploadHistory(); },
+  camp: ()=>window.renderCampTab && window.renderCampTab()
 };
 
 function switchTab(tab){
   activeTab = tab;
   document.querySelectorAll('.sidebar .item').forEach(el=>el.classList.toggle('active', el.dataset.tab===tab));
   document.querySelectorAll('.tab-panel').forEach(el=>el.classList.toggle('active', el.id==='tab-'+tab));
+  document.body.classList.toggle('camp-active', tab==='camp');
+  if(tab==='camp'){ RENDERERS.camp(); return; }
   if(currentDATA) RENDERERS[tab](currentDATA);
 }
 document.querySelectorAll('.sidebar .item').forEach(btn=>{
@@ -6687,6 +6696,7 @@ document.addEventListener('webkitfullscreenchange', updateFullscreenBtnLabel);
    EXPORT TO JPG
 ===================================================================== */
 document.getElementById('exportBtn').addEventListener('click', ()=>{
+  if(activeTab==='camp'){ if(window.campScreenshot) window.campScreenshot(); return; }
   const target = document.getElementById('captureArea');
   const btn = document.getElementById('exportBtn');
   const originalLabel = btn.textContent;
@@ -6747,6 +6757,597 @@ renderTopbar(currentDATA);
 renderOverviewDispatch(currentDATA);
 restoreSampleCache();   // tampilkan hasil sinkron Google Sheet terakhir (kalau ada)
 restoreHoleDetailStore(); // muat lagi file Hole Finish tersimpan (file lengkap Rabu/Jumat + Tracking harian)
+
+
+/* =====================================================================
+   KONSTRUKSI CAMP: progres konstruksi camp (input harian, kategori, kurva S,
+   insight, import/export Excel). Dirender di shadow DOM supaya CSS terpisah.
+   Data disimpan di localStorage 'camp_construction_v1'.
+===================================================================== */
+(function(){
+const CAMP_CSS="\n:host{display:block;\n  --bg:#0a0a1f; --panel:#141334; --panel-border:#2d2664; --text:#f1ecff; --muted:#a89fd4;\n  --blue:#4361ee; --green:#1fd67a; --red:#ff4757; --amber:#ffb020; --orange:#ff7849;\n  --purple:#9d4edd; --pink:#ec1f77; --cyan:#4cc9f0;\n  --grad-brand:linear-gradient(135deg,var(--pink) 0%,var(--purple) 55%,var(--blue) 100%);\n}\n*,*::before,*::after{box-sizing:border-box;}\n.cp-root{color:var(--text);font-family:'Segoe UI',Arial,sans-serif;font-size:15px;line-height:1.45;}\n.wrap{padding:0 0 30px;}\n.top{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:18px;}\n.top h1{font-size:24px;margin:0;font-weight:700;}\n.top .sub{color:var(--muted);font-size:13px;margin-top:2px;}\n.sample-badge{display:inline-block;background:#ffb02022;color:var(--amber);border:1px solid #ffb02066;\n  font-size:11px;font-weight:800;letter-spacing:.4px;padding:2px 8px;border-radius:6px;margin-left:8px;vertical-align:middle;}\n.chips{display:flex;gap:10px;flex-wrap:wrap;}\n.chip{background:var(--panel);border:1px solid var(--panel-border);border-radius:9px;padding:7px 12px;}\n.chip .l{font-size:11px;color:var(--muted);font-weight:600;letter-spacing:.5px;}\n.chip .v{font-size:15px;font-weight:700;margin-top:2px;}\n.btn{background:var(--grad-brand);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:700;font-size:13px;cursor:pointer;}\n.btn.secondary{background:#171240;border:1px solid var(--panel-border);}\n\n.sec-title{font-size:13px;font-weight:800;letter-spacing:.08em;color:#d4c9f7;margin:22px 0 10px;padding-left:10px;border-left:3px solid var(--pink);}\n.sec-title span{font-weight:600;letter-spacing:0;color:#9086c4;}\n\n/* KPI */\n.kpi-row{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:14px;}\n.kpi{background:var(--panel);border:1px solid var(--panel-border);border-radius:12px;padding:16px 18px;}\n.kpi .lbl{color:#d4c9f7;font-size:11.5px;letter-spacing:.4px;text-transform:uppercase;font-weight:800;}\n.kpi .val{font-size:32px;font-weight:800;line-height:1.15;margin-top:6px;}\n.kpi .val small{font-size:15px;color:var(--muted);font-weight:700;}\n.kpi .foot{font-size:12px;color:var(--muted);margin-top:4px;}\n.kpi.main{display:flex;gap:18px;align-items:center;}\n.ring{width:108px;height:108px;flex:none;position:relative;}\n.ring svg{transform:rotate(-90deg);}\n.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}\n.ring .c b{font-size:24px;font-weight:800;}\n.ring .c span{font-size:10.5px;color:var(--muted);font-weight:700;}\n.status-dots{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}\n.status-dots div{font-size:12px;font-weight:700;display:flex;align-items:center;gap:5px;}\n.dot{width:9px;height:9px;border-radius:50%;display:inline-block;}\n\n/* Pills */\n.pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px;white-space:nowrap;}\n.st-selesai{background:#4cc9f022;color:var(--cyan);}\n.st-sesuai{background:#1fd67a22;color:var(--green);}\n.st-waspada{background:#ffb02022;color:var(--amber);}\n.st-terlambat{background:#ff475722;color:var(--red);}\n\n.grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:14px;}\n.panel{background:var(--panel);border:1px solid var(--panel-border);border-radius:12px;padding:18px;}\n.panel h3{margin:0 0 14px;font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;}\n.panel h3 span{color:var(--muted);font-weight:600;font-size:12.5px;}\n\n/* Category bars */\n.cat{padding:10px 0;border-bottom:1px solid #2d266455;cursor:pointer;}\n.cat:last-child{border-bottom:0;}\n.cat:hover .cat-name{color:#fff;}\n.cat-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;}\n.cat-name{font-weight:700;font-size:14px;color:#e6defc;}\n.cat-name small{color:var(--muted);font-weight:600;font-size:11.5px;margin-left:4px;}\n.cat-num{font-size:13px;font-weight:800;white-space:nowrap;}\n.bar{position:relative;height:10px;background:#ffffff0d;border-radius:6px;overflow:visible;}\n.bar .fill{height:100%;border-radius:6px;}\n.bar .plan{position:absolute;top:-3px;width:2px;height:16px;background:#f1ecff;border-radius:1px;}\n.cat-legend{font-size:11.5px;color:var(--muted);margin-top:10px;display:flex;gap:14px;flex-wrap:wrap;}\n.cat-legend i{display:inline-block;width:2px;height:11px;background:#f1ecff;vertical-align:middle;margin-right:5px;}\n\n/* Tabs */\n.seg{display:inline-flex;background:#171240;border:1px solid var(--panel-border);border-radius:9px;padding:3px;}\n.seg button{background:none;border:0;color:var(--muted);font-weight:700;font-size:12.5px;padding:6px 12px;border-radius:7px;cursor:pointer;}\n.seg button.on{background:var(--grad-brand);color:#fff;}\n.chart-box{position:relative;height:300px;}\n\n/* Tables */\n.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}\ntable{width:100%;border-collapse:collapse;font-size:13.5px;}\nth{color:var(--muted);text-align:left;font-weight:700;padding:9px 8px;border-bottom:1px solid var(--panel-border);font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;}\ntd{padding:10px 8px;border-bottom:1px solid #2d266455;vertical-align:top;}\ntd.num,th.num{text-align:right;white-space:nowrap;}\ntr.row-click{cursor:pointer;}\ntr.row-click:hover td{background:#ffffff06;}\n.item-name{font-weight:700;}\n.item-sub{font-size:11.5px;color:var(--muted);}\n.note{font-size:12px;color:#d4c9f7;max-width:260px;}\n.mini-bar{width:90px;height:6px;background:#ffffff0d;border-radius:4px;margin-top:5px;}\n.mini-bar div{height:100%;border-radius:4px;}\n.pos{color:var(--green);} .neg{color:var(--red);} .warn{color:var(--amber);}\n\n.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}\n.filters button{background:#171240;border:1px solid var(--panel-border);color:var(--muted);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;}\n.filters button.on{color:#fff;border-color:var(--purple);background:#9d4edd33;}\n\n/* Insight */\n.insights{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}\n.ins{background:var(--panel);border:1px solid var(--panel-border);border-radius:12px;padding:16px 18px;border-top:3px solid var(--blue);}\n.ins.good{border-top-color:var(--green);} .ins.bad{border-top-color:var(--red);} .ins.warn{border-top-color:var(--amber);}\n.ins h4{margin:0 0 8px;font-size:14px;}\n.ins p{margin:0;font-size:13.5px;color:#d9d1f5;}\n.ins ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:#d9d1f5;}\n.ins li{margin-bottom:4px;}\n\n.curve-tbl{max-height:280px;overflow:auto;margin-top:14px;border-top:1px solid #2d266455;}\n.curve-tbl th{position:sticky;top:0;background:var(--panel);}\n\n\n\n@media (max-width:1000px){\n  .kpi-row{grid-template-columns:1fr 1fr;}\n  .kpi.main{grid-column:1/-1;}\n  .grid2{grid-template-columns:1fr;}\n  .insights{grid-template-columns:1fr;}\n}\n@media (max-width:560px){\n  .top h1{font-size:20px;}\n  .kpi{padding:14px;}\n  .kpi .val{font-size:26px;}\n  .ring{width:92px;height:92px;}\n  .chart-box{height:240px;}\n  .hide-sm{display:none;}\n  .note{max-width:none;}\n}\n\n.st-berjalan{background:#c084fc22;color:#c084fc;}\n.st-belum{background:#8a83b522;color:#b3acd9;}\n.btn.ghost{background:transparent;border:1px solid var(--panel-border);color:var(--muted);box-shadow:none;}\n.btn.sm{padding:6px 10px;font-size:12px;}\n.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}\n.modal-bg{position:fixed;inset:0;background:#05041299;backdrop-filter:blur(2px);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:30px 12px;overflow:auto;}\n.modal-bg.on{display:flex;}\n.modal{background:#120f2e;border:1px solid var(--panel-border);border-radius:14px;width:100%;max-width:1000px;padding:20px;box-shadow:0 20px 60px #0008;}\n.modal h2{margin:0 0 4px;font-size:18px;}\n.modal .hint{color:var(--muted);font-size:12.5px;margin-bottom:14px;}\n.modal .foot-btns{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center;}\n.modal input,.modal select,.modal textarea{background:#0d0b24;border:1px solid var(--panel-border);color:var(--text);border-radius:7px;padding:7px 8px;font:inherit;font-size:13px;width:100%;}\n.modal input:focus,.modal textarea:focus{outline:none;border-color:var(--purple);}\n.modal input.num{text-align:right;}\n.modal input.changed{border-color:var(--green);background:#1fd67a12;}\n.modal td{padding:6px 5px;vertical-align:middle;}\n.modal th{padding:6px 5px;}\n.fld{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:700;}\n.fld-row{display:grid;grid-template-columns:180px 180px 1fr;gap:10px;margin-bottom:14px;}\n.bobot-total{font-weight:800;font-size:13px;}\n.icon-btn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px;padding:4px;}\n.icon-btn:hover{color:var(--red);}\n.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1fd67a;color:#05230f;font-weight:800;padding:10px 18px;border-radius:10px;z-index:60;display:none;font-size:13.5px;max-width:90vw;}\n.toast.err{background:var(--red);color:#fff;}\n.cat-new{font-size:10.5px;font-weight:800;color:var(--amber);margin-left:6px;}\n@media (max-width:700px){ .fld-row{grid-template-columns:1fr 1fr;} .fld-row .fld:last-child{grid-column:1/-1;} .modal{padding:14px;} }\n\n.newcat{display:flex;gap:6px;align-items:center;}\n.newcat input{width:190px;}\n";
+const CAMP_HTML="<div class=\"cp-root\"><div class=\"wrap\">\n\n  <div class=\"top\">\n    <div>\n      <h1>🏗️ Konstruksi Camp <span class=\"sample-badge\" id=\"locBadge\" style=\"background:#1fd67a22;color:#1fd67a;border-color:#1fd67a66\"></span></h1>\n      <div class=\"sub\" id=\"subTitle\"></div>\n    </div>\n    <div class=\"chips\">\n      <div class=\"chip\"><div class=\"l\">LAPORAN TERAKHIR</div><div class=\"v\" id=\"chipDate\"></div></div>\n      <div class=\"chip\"><div class=\"l\">TARGET SELESAI</div><div class=\"v\" id=\"chipTarget\"></div></div>\n    </div>\n  </div>\n  <div class=\"toolbar\" style=\"margin-bottom:16px\">\n    <button class=\"btn\" id=\"btnInput\">＋ Input Harian</button>\n    <button class=\"btn secondary\" id=\"btnItems\">🗂️ Kelola Item & Kategori</button>\n    <button class=\"btn secondary\" id=\"btnImport\">📂 Import Excel</button>\n    <button class=\"btn secondary\" id=\"btnExport\">⬇️ Export Excel</button>\n    <button class=\"btn secondary\" id=\"btnShot\">🖼️ Export JPG</button>\n    <input type=\"file\" id=\"fileImport\" accept=\".xlsx,.xls\" style=\"display:none\">\n    <span class=\"item-sub\" id=\"lastSaved\"></span>\n  </div>\n\n  <div class=\"kpi-row\">\n    <div class=\"kpi main\">\n      <div class=\"ring\" id=\"ring\"></div>\n      <div>\n        <div class=\"lbl\">Progres Keseluruhan</div>\n        <div id=\"kMainFoot\"></div>\n        <div class=\"status-dots\" id=\"kStatus\"></div>\n      </div>\n    </div>\n    <div class=\"kpi\"><div class=\"lbl\" id=\"k2Lbl\"></div><div class=\"val\" id=\"k2Val\"></div><div class=\"foot\" id=\"k2Foot\"></div></div>\n    <div class=\"kpi\"><div class=\"lbl\">Progres Minggu Ini</div><div class=\"val\" id=\"kWeek\"></div><div class=\"foot\" id=\"kWeekFoot\"></div></div>\n    <div class=\"kpi\"><div class=\"lbl\">Item Pekerjaan</div><div class=\"val\" id=\"kItems\"></div><div class=\"foot\" id=\"kItemsFoot\"></div></div>\n  </div>\n\n  <div class=\"sec-title\">PROGRES PER KATEGORI & KURVA S</div>\n  <div class=\"grid2\">\n    <div class=\"panel\">\n      <h3>Progres per Kategori <span>klik untuk filter item</span></h3>\n      <div id=\"cats\"></div>\n      <div class=\"cat-legend\" id=\"catLegend\"></div>\n    </div>\n    <div class=\"panel\">\n      <h3>Kurva S Progres\n        <div class=\"seg\" id=\"seg\">\n          <button data-m=\"d\" class=\"on\">Harian</button><button data-m=\"w\">Mingguan</button><button data-m=\"m\">Bulanan</button>\n        </div>\n      </h3>\n      <div class=\"chart-box\"><canvas id=\"curve\"></canvas></div>\n      <div class=\"curve-tbl tbl-wrap\"><table id=\"curveTbl\"></table></div>\n    </div>\n  </div>\n\n  <div class=\"sec-title\">INSIGHT <span>· dibuat otomatis dari data</span></div>\n  <div class=\"insights\" id=\"insights\"></div>\n\n  <div class=\"sec-title\">DETAIL ITEM PEKERJAAN</div>\n  <div class=\"panel\">\n    <h3>Item Pekerjaan <span id=\"itemCount\"></span></h3>\n    <div class=\"filters\" id=\"filters\"></div>\n    <div class=\"tbl-wrap\"><table id=\"items\"></table></div>\n  </div>\n</div>\n\n<div class=\"modal-bg\" id=\"modalBg\"><div class=\"modal\" id=\"modal\"></div></div>\n<div class=\"toast\" id=\"toast\"></div></div>";
+/* ================= Format ================= */
+const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const DAY = 864e5;
+const fmtD = d => d ? `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}` : '–';
+const fmtDs = d => d ? `${d.getDate()} ${BLN[d.getMonth()]}` : '–';
+const fmt1 = v => (Math.round(v*10)/10).toLocaleString('id-ID',{minimumFractionDigits:1,maximumFractionDigits:1});
+const fmtPct = v => fmt1(v)+'%';
+const fmtB = v => (Math.round(v*10)/10).toLocaleString('id-ID',{maximumFractionDigits:1});
+const fmtDev = v => (v>0?'+':v<0?'−':'')+fmt1(Math.abs(v));
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function parseD(v){
+  if (v==null || v==='') return null;
+  if (v instanceof Date){ const t=new Date(v.getTime()+12*3600e3); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+  if (typeof v==='number' && window.XLSX){ const p=XLSX.SSF.parse_date_code(v); return p?new Date(p.y,p.m-1,p.d):null; }
+  const s=String(v).trim(); let m;
+  if ((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return new Date(+m[1],+m[2]-1,+m[3]);
+  if ((m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/))) return new Date(+m[3],+m[2]-1,+m[1]);
+  const t=new Date(s); return isNaN(t)?null:new Date(t.getFullYear(),t.getMonth(),t.getDate());
+}
+const numOrNull = v => (v===''||v==null||isNaN(+String(v).replace(',','.'))) ? null : +String(v).replace(',','.');
+
+/* ================= Data awal (laporan WA BPMS, Camp BLW2) ================= */
+const D = s => s;
+const BOBOT = {'C-01':9,'C-03':9,'W-01':9,'E-01':9,'C-02':8,'C-04':8,'K-01':8,'T-01':8,'G-01':8,'F-01':8,'M-01':8,'A-01':8};
+const ITEM_MASTER = [
+ // kode, kategori, item, lokasi, bobot, rencana, pelaksana, target
+ ['C-01','Camp','Camp Crew (kamar & tempat tidur)','Camp BLW2',12.5,null,'BPMS',null],
+ ['C-02','Camp','Kantor','Camp BLW2',12.5,null,'BPMS',null],
+ ['C-03','Camp','Camp WBN','Camp BLW2',12.5,null,'BPMS',null],
+ ['C-04','Camp','Medic / Klinik','Camp BLW2',12.5,null,'BPMS',null],
+ ['K-01','Kantin / Tempat Makan','Kantin','Camp BLW2',12.5,null,'BPMS',null],
+ ['T-01','Toilet & Tempat Mandi','Kamar Mandi','Camp BLW2',12.5,null,'BPMS',null],
+ ['W-01','Workshop / Bengkel','Workshop','Camp BLW2',12.5,null,'BPMS',null],
+ ['G-01','Rumah Genset','Rumah Genset','Camp BLW2',12.5,null,'BPMS',null],
+ ['F-01','Rumah Fuel','Rumah Fuel','Camp BLW2',12.5,null,'BPMS',null],
+ ['M-01','Masjid','Masjid','Camp BLW2',12.5,null,'BPMS',null],
+ ['E-01','Elektrikal','Instalasi Listrik Camp','Camp BLW2',12.5,null,'BPMS',null],
+ ['A-01','Air Bersih','Instalasi Air (polypipe & sanchin)','Camp BLW2',12.5,null,'BPMS',null],
+].map(a=>(a[4]=BOBOT[a[0]],a));
+const LOG = [
+ ['2026-11-23','C-02',60,'Pembuatan kantor'],
+ ['2026-11-24','C-02',75,'Pembuatan papan & pengambilan kayu'],
+ ['2026-11-23','K-01',60,'Perbaikan kantin'],
+ ['2026-11-24','K-01',60,'Perbaikan kantin'],
+ ['2026-12-11','C-02',100,''], ['2026-12-11','K-01',100,''],
+ ['2026-12-11','C-01',90,'Butuh karoro'], ['2026-12-11','T-01',90,''],
+ ['2026-12-11','W-01',50,'Butuh karoro'], ['2026-12-11','M-01',50,'Butuh karoro'],
+ ['2026-12-11','E-01',30,''], ['2026-12-11','A-01',10,'Setting polypipe'],
+ ['2026-12-15','C-01',90,'Butuh karoro'], ['2026-12-15','W-01',60,'Butuh karoro'], ['2026-12-15','M-01',70,'Butuh karoro'],
+ ['2026-12-15','E-01',60,''], ['2026-12-15','A-01',90,'Polypipe 90%; 1 sanchin sudah moving ke sumber air, 1 sanchin spullag pertama (butuh spiral)'],
+ ['2026-12-16','C-01',90,'Butuh karoro'], ['2026-12-16','W-01',60,'Butuh karoro'], ['2026-12-16','M-01',70,'Butuh karoro'],
+ ['2026-12-16','E-01',60,''], ['2026-12-16','A-01',90,'2 sanchin sudah moving & spullag pertama (butuh spiral)'],
+ ['2026-12-17','C-01',90,'Butuh karoro'], ['2026-12-17','W-01',60,'Butuh karoro'], ['2026-12-17','M-01',70,'Butuh karoro'],
+ ['2026-12-17','E-01',70,''], ['2026-12-17','A-01',90,'Air sudah sampai di camp'],
+ ['2026-12-18','C-01',90,'Butuh karoro'], ['2026-12-18','W-01',60,'Butuh karoro'], ['2026-12-18','M-01',70,'Butuh karoro'],
+ ['2026-12-18','E-01',80,''], ['2026-12-18','A-01',90,'Air sudah sampai di camp'],
+ ['2026-12-19','C-01',90,'Butuh karoro'], ['2026-12-19','W-01',60,'Butuh karoro'], ['2026-12-19','M-01',70,'Butuh karoro'],
+ ['2026-12-19','E-01',85,''], ['2026-12-19','A-01',90,'Perbaikan baksam karena kayu patah'],
+].map(a=>({date:D(a[0]),kode:a[1],pct:a[2],ket:a[3]}));
+const OVERALL = [ // [tanggal, % keseluruhan dilaporkan, aktivitas/catatan hari itu]
+ ['2026-11-17',30,'Pemasangan terpal 1 camp & pembuatan tempat tidur'],
+ ['2026-11-18',35,'Pemasangan terpal camp kru & kantor (3 camp terpasang)'],
+ ['2026-11-19',40,'Pemasangan karoro 1 camp kru & kantor'],
+ ['2026-11-20',45,'Lanjutan pemasangan karoro, pembuatan tempat tidur'],
+ ['2026-11-21',50,'Lanjutan karoro & tempat tidur, perbaikan terpal kantin'],
+ ['2026-11-22',55,'Tempat tidur ±40 kamar, perbaikan kantin'],
+ ['2026-11-23',60,'Kantor 60%, kantin 60%; plan perbaikan kantor, kantin & kamar mandi'],
+ ['2026-11-24',60,'Pembuatan papan & pengambilan kayu; kantor 75%'],
+ ['2026-12-11',null,'Update per item: kantor & kantin 100%'],
+ ['2026-12-15',85,'Electrical, moving sanchin & perbaikan camp'],
+ ['2026-12-16',85,'Electrical; besok diusahakan mengalirkan air'],
+ ['2026-12-17',85,'Air sudah sampai di camp; tim pindah bertahap ke BLW2'],
+ ['2026-12-18',85,'Moving 2 rig ke BLW2 (Rig 6 & Rig 22)'],
+ ['2026-12-19',85,'Perbaikan baksam karena kayu patah'],
+].map(a=>({date:D(a[0]),pct:a[1],note:a[2]}));
+const DATA_SOURCE = 'Laporan WA BPMS';
+
+function seedState(){
+  return { items: ITEM_MASTER.map(([kode,kategori,item,lokasi,bobot,rencana,pelaksana,target])=>({kode,kategori,item,lokasi,bobot,rencana,pelaksana,target})),
+    logs: LOG.map(l=>({date:l.date,kode:l.kode,pct:l.pct,ket:l.ket})),
+    overall: OVERALL.map(o=>({date:o.date,pct:o.pct,note:o.note})),
+    source: DATA_SOURCE, savedAt: null };
+}
+
+/* ================= Penyimpanan ================= */
+const STORE_KEY = 'camp_construction_v1';
+let S;
+try { S = JSON.parse(localStorage.getItem(STORE_KEY)) || seedState(); } catch(e){ S = seedState(); }
+function save(){ S.savedAt = new Date().toISOString(); try{ localStorage.setItem(STORE_KEY, JSON.stringify(S)); }catch(e){} }
+
+/* ================= Kategori ================= */
+const CAT_BASE = ['Camp','Workshop / Bengkel','Rumah Genset','Rumah Fuel','Elektrikal','Toilet & Tempat Mandi','Kantin / Tempat Makan'];
+const CAT_ICON = {'Camp':'🏕️','Workshop / Bengkel':'🔧','Rumah Genset':'⚡','Rumah Fuel':'⛽','Elektrikal':'🔌','Toilet & Tempat Mandi':'🚿','Kantin / Tempat Makan':'🍽️','Masjid':'🕌','Air Bersih':'💧'};
+const catIcon = k => CAT_ICON[k] || '📌';
+const allCategories = () => [...new Set([...CAT_BASE, ...S.items.map(i=>i.kategori).filter(Boolean)])];
+
+/* ================= Perhitungan ================= */
+const ST = {Selesai:{cls:'st-selesai',col:'#4cc9f0'},Sesuai:{cls:'st-sesuai',col:'#1fd67a'},Terlambat:{cls:'st-terlambat',col:'#ff4757'},
+            Berjalan:{cls:'st-berjalan',col:'#c084fc'},'Belum Mulai':{cls:'st-belum',col:'#8a83b5'}};
+function statusOf(akt,ren){
+  if (akt>=100) return 'Selesai';
+  if (ren==null) return akt>0 ? 'Berjalan' : 'Belum Mulai';
+  return akt-ren>=0 ? 'Sesuai' : 'Terlambat';
+}
+const wavg = (rows,key) => { const rs=rows.filter(r=>r[key]!=null); const sb=rs.reduce((s,r)=>s+r.bobot,0); return sb? rs.reduce((s,r)=>s+r.bobot*r[key],0)/sb : 0; };
+function weekStart(d){ const x=new Date(d); x.setDate(x.getDate()-((x.getDay()+6)%7)); return x; }
+
+let M; // model hasil hitung
+function compute(){
+  const logsAll = S.logs.map(l=>({...l,d:parseD(l.date),pct:+l.pct})).filter(l=>l.d&&!isNaN(l.pct));
+  const overall = S.overall.map(o=>({...o,d:parseD(o.date),pct:numOrNull(o.pct)})).filter(o=>o.d).sort((a,b)=>a.d-b.d);
+  const items = S.items.map(it=>{
+    const logs = logsAll.filter(l=>l.kode===it.kode).sort((a,b)=>a.d-b.d);
+    const last = logs[logs.length-1], lastNote=[...logs].reverse().find(l=>l.ket);
+    const aktual = last?last.pct:0, rencana=numOrNull(it.rencana);
+    return {...it, bobot:+it.bobot||0, rencana, target:parseD(it.target), aktual, logs,
+      mulai:logs[0]?logs[0].d:null, update:last?last.d:null,
+      ket: aktual>=100 ? 'Selesai' : (lastNote?lastNote.ket:(last?'':'Belum ada laporan progres'))};
+  });
+  const hasPlan = items.some(r=>r.rencana!=null);
+  items.forEach(r=>{ r.dev=r.rencana==null?null:r.aktual-r.rencana; r.status=statusOf(r.aktual,r.rencana); });
+  const statusList = hasPlan ? ['Terlambat','Sesuai','Selesai'] : ['Belum Mulai','Berjalan','Selesai'];
+  const totBobot = items.reduce((s,r)=>s+r.bobot,0);
+  const totAct = wavg(items,'aktual'), totPlan = hasPlan?wavg(items,'rencana'):null;
+  const totDev = hasPlan?totAct-totPlan:null, totStatus=statusOf(totAct,totPlan);
+  const catOrder = allCategories().filter(k=>items.some(r=>r.kategori===k));
+  const cats = catOrder.map(k=>{ const rows=items.filter(r=>r.kategori===k); const a=wavg(rows,'aktual'), p=hasPlan?wavg(rows,'rencana'):null;
+    return {k,rows,bobot:rows.reduce((s,r)=>s+r.bobot,0),plan:p,act:a,status:statusOf(a,p),done:rows.filter(r=>r.status==='Selesai').length,isNew:!CAT_BASE.includes(k)}; });
+  const dates = [...logsAll.map(l=>l.d), ...overall.map(o=>o.d)];
+  const start = dates.length ? new Date(Math.min(...dates)) : new Date();
+  const reportDate = dates.length ? new Date(Math.max(...dates)) : new Date();
+  // Kurva harian
+  const scope = totBobot ? items.filter(r=>r.logs.length).reduce((s,r)=>s+r.bobot,0)/totBobot : 1;
+  const latestLog = (it,d) => { let x=null; for(const l of it.logs){ if(l.d<=d) x=l; else break; } return x; };
+  const daily=[]; let lastRep=0;
+  for(let d=new Date(start); d<=reportDate; d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){
+    const o=overall.find(x=>x.d.getTime()===d.getTime()); const hasLog=logsAll.some(l=>l.d.getTime()===d.getTime());
+    if(o&&o.pct!=null) lastRep=o.pct;
+    const vals=items.map(it=>{ const l=latestLog(it,d); return l?{bobot:it.bobot,aktual:l.pct}:(it.logs.length?null:{bobot:it.bobot,aktual:0}); });
+    const full=items.length>0 && vals.every(v=>v);
+    const act = full ? wavg(vals,'aktual') : lastRep*scope;
+    daily.push({date:new Date(d),plan:null,act,
+      note: o&&o.note ? o.note : (hasLog?'Update per item':(o?'':'Tidak ada laporan — dianggap tidak ada aktivitas')), noReport:!o&&!hasLog});
+  }
+  for(let i=1;i<daily.length;i++) daily[i].act=Math.max(daily[i].act,daily[i-1].act);
+  if (daily.length) daily[daily.length-1].act = Math.max(daily[daily.length-1].act, totAct);
+  const n=daily.length-1, back=Math.min(14,n);
+  const rate = back>0 ? (daily[n].act-daily[n-back].act)/back : 0;
+  const eta = rate>0 && totAct<100 ? new Date(reportDate.getTime()+Math.ceil((100-totAct)/rate)*DAY) : null;
+  const endDates = items.map(r=>r.target).filter(Boolean);
+  const projectEnd = endDates.length ? new Date(Math.max(...endDates)) : null;
+  M = {items,hasPlan,statusList,totBobot,totAct,totPlan,totDev,totStatus,cats,overall,start,reportDate,daily,rate,rateDays:back,eta,projectEnd,
+       latestReported: overall.filter(o=>o.pct!=null).pop(), cnt: s=>items.filter(r=>r.status===s).length, latestLog};
+  return M;
+}
+function aggregate(mode){
+  const daily=M.daily;
+  if (mode==='d') return daily.map(r=>({label:fmtDs(r.date),full:fmtD(r.date),plan:r.plan,act:r.act,note:r.note,noReport:r.noReport}));
+  const map=new Map();
+  daily.forEach(r=>{ let key,label,full;
+    if(mode==='w'){ const ws=weekStart(r.date); key=ws.getTime(); const we=new Date(ws); we.setDate(we.getDate()+6); label=fmtDs(ws); full=`${fmtDs(ws)} – ${fmtD(we)}`; }
+    else { key=r.date.getFullYear()*12+r.date.getMonth(); label=`${BLN[r.date.getMonth()]} ${r.date.getFullYear()}`; full=label; }
+    const g=map.get(key)||{label,full,plan:null,act:null,reports:0}; g.act=r.act; if(!r.noReport) g.reports++; map.set(key,g); });
+  return [...map.values()].map(g=>({...g,note:`${g.reports} hari ada laporan`}));
+}
+
+/* ================= Render ================= */
+let root=null;
+const $ = id => root.getElementById(id);
+let catFilter=null, stFilter=null, curveMode='d', chart=null;
+
+function renderHeader(){
+  const locs=[...new Set(M.items.map(r=>r.lokasi).filter(Boolean))];
+  $('locBadge').textContent = locs.join(' · ').toUpperCase() || 'LOKASI';
+  $('subTitle').textContent = `Laporan pertama ${fmtD(M.start)} · ${M.items.length} item · ${M.cats.length} kategori · Σ bobot ${fmtB(M.totBobot)}%${S.source?` · sumber: ${S.source}`:''}`;
+  $('chipDate').textContent = fmtD(M.reportDate);
+  $('chipTarget').innerHTML = M.projectEnd ? fmtD(M.projectEnd) : '<span style="color:#a89fd4;font-size:13px">Belum ditentukan</span>';
+  $('lastSaved').textContent = S.savedAt ? `Perubahan terakhir: ${fmtD(new Date(S.savedAt))} ${new Date(S.savedAt).toTimeString().slice(0,5)}` : '';
+}
+function renderKPI(){
+  const r=46, C=2*Math.PI*r, col=ST[M.totStatus].col;
+  $('ring').innerHTML = `<svg viewBox="0 0 108 108" width="100%" height="100%">
+    <circle cx="54" cy="54" r="${r}" fill="none" stroke="#ffffff12" stroke-width="10"/>
+    ${M.hasPlan?`<circle cx="54" cy="54" r="${r}" fill="none" stroke="#f1ecff55" stroke-width="10" stroke-dasharray="${C*M.totPlan/100} ${C}"/>`:''}
+    <circle cx="54" cy="54" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C*M.totAct/100} ${C}"/></svg>
+    <div class="c"><b>${fmt1(M.totAct)}%</b><span>AKTUAL</span></div>`;
+  $('kMainFoot').innerHTML = M.hasPlan
+    ? `<div class="foot" style="margin-top:6px">Rencana: <b style="color:#f1ecff">${fmtPct(M.totPlan)}</b></div><div class="foot">Deviasi: <b class="${M.totDev>=0?'pos':'neg'}">${fmtDev(M.totDev)} poin</b></div>`
+    : `<div class="foot" style="margin-top:6px">Sisa pekerjaan: <b style="color:#f1ecff">${fmtPct(100-M.totAct)}</b></div><div class="foot">Rata-rata tertimbang bobot item</div>`;
+  $('kStatus').innerHTML = M.statusList.map(s=>`<div><span class="dot" style="background:${ST[s].col}"></span>${s} ${M.cnt(s)}</div>`).join('');
+  if (M.hasPlan){
+    $('k2Lbl').textContent='Deviasi'; $('k2Val').innerHTML=`${fmtDev(M.totDev)} <small>poin</small>`; $('k2Val').className='val '+(M.totDev>=0?'pos':'neg'); $('k2Foot').textContent='aktual − rencana';
+  } else {
+    $('k2Lbl').textContent=`Laju ${M.rateDays} Hari Terakhir`; $('k2Val').className='val'; $('k2Val').innerHTML=`${fmt1(M.rate)} <small>%/hari</small>`;
+    $('k2Foot').innerHTML = M.eta ? `perkiraan selesai <b style="color:#f1ecff">${fmtD(M.eta)}</b> jika laju tetap` : (M.totAct>=100?'semua pekerjaan selesai':'belum ada kenaikan progres');
+  }
+  const W=aggregate('w'), wN=W[W.length-1], wP=W[W.length-2], wPP=W[W.length-3];
+  const wk = wN ? wN.act-(wP?wP.act:0) : 0;
+  $('kWeek').innerHTML = `+${fmt1(wk)} <small>%</small>`;
+  $('kWeekFoot').innerHTML = wN ? `${wN.full}${wP?` · minggu lalu +${fmt1(wP.act-(wPP?wPP.act:0))}%`:''}` : '';
+  M.weekInc = wk;
+  $('kItems').innerHTML = `${M.cnt('Selesai')} <small>/ ${M.items.length} selesai</small>`;
+  $('kItemsFoot').innerHTML = M.hasPlan
+    ? `<span class="neg">${M.cnt('Terlambat')} terlambat</span> · <span class="pos">${M.cnt('Sesuai')} sesuai</span>`
+    : `<span style="color:#c084fc">${M.cnt('Berjalan')} berjalan</span> · <span style="color:#b3acd9">${M.cnt('Belum Mulai')} belum mulai</span>`;
+}
+function renderCats(){
+  $('catLegend').innerHTML = M.hasPlan ? '<span><i></i>garis putih = rencana</span><span>warna bar = status</span>' : '<span>angka kecil = item selesai / total item</span>';
+  const list = M.hasPlan ? M.cats : [...M.cats].sort((a,b)=>b.act-a.act);
+  $('cats').innerHTML = list.map(c=>`
+    <div class="cat" data-k="${esc(c.k)}" style="${catFilter&&catFilter!==c.k?'opacity:.45':''}">
+      <div class="cat-hd"><div class="cat-name">${catIcon(c.k)} ${esc(c.k)}<small>bobot ${fmtB(c.bobot)}% · ${c.done}/${c.rows.length} item</small></div>
+        <div class="cat-num"><span style="color:${ST[c.status].col}">${fmtPct(c.act)}</span>${M.hasPlan?` <span class="item-sub">/ ${fmtPct(c.plan)}</span>`:''} <span class="pill ${ST[c.status].cls}">${c.status}</span></div></div>
+      <div class="bar"><div class="fill" style="width:${c.act}%;background:${ST[c.status].col}"></div>${M.hasPlan?`<div class="plan" style="left:calc(${Math.min(c.plan,100)}% - 1px)"></div>`:''}</div>
+    </div>`).join('') || '<div class="item-sub">Belum ada item.</div>';
+  root.querySelectorAll('.cat').forEach(el=>el.onclick=()=>{ catFilter = catFilter===el.dataset.k?null:el.dataset.k; renderCats(); renderItems(); });
+}
+function renderCurve(){
+  const rows=aggregate(curveMode);
+  const ds=[{type:'bar',label:'Progres per periode',data:rows.map((r,i)=>i?r.act-rows[i-1].act:null),backgroundColor:'#9d4edd66',borderRadius:3,yAxisID:'y2',order:3},
+    {type:'line',label:'Aktual kumulatif',data:rows.map(r=>r.act),borderColor:'#1fd67a',backgroundColor:'#1fd67a22',fill:true,borderWidth:3,pointRadius:curveMode==='d'?0:3,pointBackgroundColor:'#1fd67a',tension:.3,order:1}];
+  const opts={responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{labels:{color:'#a89fd4',boxWidth:12,font:{size:11}}},
+      tooltip:{callbacks:{title:it=>rows[it[0].dataIndex].full,label:c=>c.raw==null?null:`${c.dataset.label}: ${fmtPct(c.raw)}`}}},
+    scales:{x:{ticks:{color:'#a89fd4',maxRotation:0,autoSkip:true,maxTicksLimit:curveMode==='d'?10:14},grid:{color:'#ffffff08'}},
+      y:{min:0,max:100,ticks:{color:'#a89fd4',callback:v=>v+'%'},grid:{color:'#ffffff0d'},title:{display:true,text:'Kumulatif',color:'#a89fd4'}},
+      y2:{position:'right',min:0,ticks:{color:'#c084fc',callback:v=>fmt1(v)+'%'},grid:{display:false},title:{display:true,text:'Per periode',color:'#c084fc'}}}};
+  if(chart) chart.destroy();
+  chart=new Chart($('curve'),{data:{labels:rows.map(r=>r.label),datasets:ds},options:opts});
+  $('curveTbl').innerHTML = `<thead><tr><th>${curveMode==='d'?'Tanggal':curveMode==='w'?'Minggu':'Bulan'}</th><th class="num">Aktual kum.</th><th class="num">Progres</th><th>${curveMode==='d'?'Aktivitas / Keterangan':'Laporan'}</th></tr></thead><tbody>`+
+    rows.map((r,i)=>{ const inc=i?r.act-rows[i-1].act:0;
+      return `<tr style="${r.noReport?'opacity:.5':''}"><td style="white-space:nowrap">${r.full}</td><td class="num">${fmtPct(r.act)}</td><td class="num">${i===0?'<span class="item-sub">awal</span>':inc>0.05?'+'+fmt1(inc)+'%':'–'}</td><td class="item-sub">${esc(r.note)}</td></tr>`; }).reverse().join('')+'</tbody>';
+}
+function renderItems(){
+  const btns=[['Semua',null],...M.statusList.map(s=>[`${s} (${M.cnt(s)})`,s])];
+  $('filters').innerHTML = btns.map(([l,s])=>`<button data-s="${s??''}" class="${(stFilter??'')===(s??'')?'on':''}">${l}</button>`).join('')
+    + (catFilter?`<button class="on" data-cat="x">${catIcon(catFilter)} ${esc(catFilter)} ✕</button>`:'');
+  root.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{ if(b.dataset.cat){catFilter=null;renderCats();} else stFilter=b.dataset.s||null; renderItems(); });
+  const order=Object.fromEntries(M.statusList.map((s,i)=>[s,i]));
+  const rows=M.items.filter(r=>(!catFilter||r.kategori===catFilter)&&(!stFilter||r.status===stFilter))
+    .sort((a,b)=>order[a.status]-order[b.status]||(M.hasPlan?a.dev-b.dev:a.aktual-b.aktual));
+  $('itemCount').textContent = `${rows.length} dari ${M.items.length} item · klik baris untuk riwayat`;
+  const stale = r => r.status!=='Selesai' && r.update && (M.reportDate-r.update)/DAY>=3;
+  const H=M.hasPlan;
+  $('items').innerHTML = `<thead><tr><th>Kode</th><th>Item</th><th>Lokasi Camp</th><th class="num">Bobot</th>${H?'<th class="num">Rencana</th>':''}<th class="num">Aktual</th>${H?'<th class="num">Deviasi</th>':''}<th>Status</th><th class="hide-sm">Pelaksana</th><th class="hide-sm">Mulai</th>${H?'<th class="hide-sm">Target</th>':''}<th class="hide-sm">Update</th><th>Keterangan</th></tr></thead><tbody>`+
+    rows.map(r=>`<tr class="row-click" data-kode="${esc(r.kode)}"><td class="item-sub" style="font-weight:700">${esc(r.kode)}</td>
+      <td><div class="item-name">${esc(r.item)}</div><div class="item-sub">${catIcon(r.kategori)} ${esc(r.kategori)}</div></td>
+      <td style="white-space:nowrap">📍 ${esc(r.lokasi||'–')}</td>
+      <td class="num">${fmtB(r.bobot)}%</td>${H?`<td class="num">${r.rencana==null?'–':fmtPct(r.rencana)}</td>`:''}
+      <td class="num"><b>${fmtPct(r.aktual)}</b><div class="mini-bar" style="margin-left:auto"><div style="width:${r.aktual}%;background:${ST[r.status].col}"></div></div></td>
+      ${H?`<td class="num ${r.dev==null?'':r.dev>=0?'pos':'neg'}"><b>${r.dev==null?'–':fmtDev(r.dev)}</b></td>`:''}
+      <td><span class="pill ${ST[r.status].cls}">${r.status}</span></td>
+      <td class="hide-sm">${esc(r.pelaksana||'–')}</td>
+      <td class="hide-sm item-sub" style="white-space:nowrap">${fmtD(r.mulai)}</td>
+      ${H?`<td class="hide-sm item-sub" style="white-space:nowrap">${fmtD(r.target)}</td>`:''}
+      <td class="hide-sm item-sub" style="white-space:nowrap">${fmtDs(r.update)}${stale(r)?' <span class="warn" title="Belum ada laporan ≥ 3 hari">⏳</span>':''}</td>
+      <td class="note">${r.ket?esc(r.ket):'<span class="item-sub">–</span>'}</td></tr>`).join('')+'</tbody>';
+  root.querySelectorAll('#items tr.row-click').forEach(tr=>tr.onclick=()=>openHistory(tr.dataset.kode));
+}
+function renderInsights(){
+  const {items,cats,reportDate,cnt}=M;
+  const open=items.filter(r=>r.status!=='Selesai'), done=items.filter(r=>r.status==='Selesai');
+  const notStarted=items.filter(r=>r.status==='Belum Mulai');
+  const stale=open.filter(r=>r.update&&(reportDate-r.update)/DAY>=3);
+  const needs={}; open.forEach(r=>{ const m=(r.ket||'').match(/butuh\s+([a-z0-9 ]+?)(\)|,|;|\.|$)/i); if(m){ const k=m[1].trim().toLowerCase(); (needs[k]=needs[k]||[]).push(r); } });
+  const needList=Object.entries(needs).sort((a,b)=>b[1].length-a[1].length);
+  const flat=open.filter(r=>{ const l=r.logs.slice(-3); return l.length>=3 && l[0].pct===l[l.length-1].pct; });
+  const from=new Date(reportDate.getTime()-7*DAY);
+  const moved=items.map(r=>{ const a=M.latestLog(r,from); return {r,inc:r.aktual-(a?a.pct:0)}; }).filter(x=>x.inc>0).sort((a,b)=>b.inc-a.inc);
+  const otherKendala=open.filter(r=>r.ket&&!/butuh/i.test(r.ket)&&r.ket!=='Belum ada laporan progres');
+  const sorted=[...cats].sort((a,b)=>b.act-a.act);
+  const rep=M.latestReported;
+  $('insights').innerHTML = [
+    `<div class="ins good"><h4>📊 Ringkasan Progres</h4>
+      <p>Per ${fmtD(reportDate)} progres keseluruhan <b>${fmtPct(M.totAct)}</b> (rata-rata tertimbang ${items.length} item)${rep?`; laporan kontraktor terakhir menyebut <b>${rep.pct}%</b> (${fmtDs(rep.d)})`:''}.
+      ${sorted.length?`Kategori terdepan <b>${esc(sorted[0].k)}</b> (${fmtPct(sorted[0].act)}), paling tertinggal <b>${esc(sorted[sorted.length-1].k)}</b> (${fmtPct(sorted[sorted.length-1].act)}).`:''}
+      ${done.length?`${done.length} item selesai: ${done.map(r=>esc(r.item)).join(', ')}.`:''}
+      ${moved.length?`7 hari terakhir naik paling banyak: ${moved.slice(0,3).map(x=>`<b>${esc(x.r.item)}</b> +${fmt1(x.inc)}%`).join(', ')}.`:''}</p></div>`,
+    `<div class="ins bad"><h4>⚠️ Kendala di Lapangan</h4>
+      <ul>${needList.map(([k,rs])=>`<li>Kekurangan <b>${esc(k)}</b> menahan ${rs.length} item: ${rs.map(r=>`${esc(r.item)} (${fmtPct(r.aktual)})`).join(', ')}.</li>`).join('')}
+      ${flat.length?`<li>Tidak bergerak 3 laporan terakhir: ${flat.map(r=>`${esc(r.item)} tetap ${fmtPct(r.aktual)}`).join(', ')}.</li>`:''}
+      ${otherKendala.map(r=>`<li><b>${esc(r.item)}</b>: ${esc(r.ket)}.</li>`).join('')}
+      ${notStarted.length?`<li>${notStarted.length} item belum ada laporan progres: ${notStarted.map(r=>esc(r.item)).join(', ')}.</li>`:''}
+      ${!needList.length&&!flat.length&&!otherKendala.length&&!notStarted.length?'<li>Tidak ada kendala tercatat.</li>':''}</ul></div>`,
+    `<div class="ins warn"><h4>🔮 Perkiraan & Saran</h4>
+      <p>Laju ${M.rateDays} hari terakhir <b>${fmt1(M.rate)}%/hari</b>${M.eta?`; jika laju tetap, perkiraan selesai sekitar <b>${fmtD(M.eta)}</b>`:''}.${M.projectEnd?` Target: ${fmtD(M.projectEnd)}.`:' Target resmi belum ditentukan.'}</p>
+      <ul>${needList.length?`<li>Prioritaskan pengadaan <b>${esc(needList[0][0])}</b>: begitu tersedia, ${needList[0][1].length} item bisa jalan lagi (potensi +${fmt1(needList[0][1].reduce((s,r)=>s+r.bobot*(100-r.aktual)/100,0)/(M.totBobot||100)*100)} poin ke total).</li>`:''}
+      ${notStarted.length?`<li>Minta update ke pelaksana untuk ${notStarted.map(r=>esc(r.item)).join(', ')}: sudah mulai atau belum.</li>`:''}
+      ${stale.length?`<li>${stale.map(r=>esc(r.item)).join(', ')} belum ada update ≥ 3 hari. Konfirmasi progres terbarunya.</li>`:''}
+      ${M.overall.filter(o=>o.note).length?`<li>Catatan lapangan terbaru: ${M.overall.filter(o=>o.note).slice(-3).map(o=>`${fmtDs(o.d)}: ${esc(o.note)}`).join('; ')}.</li>`:''}</ul></div>`
+  ].join('');
+}
+function renderAll(){ compute(); renderHeader(); renderKPI(); renderCats(); renderCurve(); renderItems(); renderInsights(); }
+
+/* ================= Modal & toast ================= */
+function openModal(html){ $('modal').innerHTML=html; $('modalBg').classList.add('on'); root.querySelectorAll('#modal [data-close]').forEach(b=>b.onclick=closeModal); }
+function closeModal(){ $('modalBg').classList.remove('on'); }
+function toast(msg,err){ const t=$('toast'); t.textContent=msg; t.className='toast'+(err?' err':''); t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',3200); }
+
+/* ---------- Input Harian ---------- */
+function openDailyInput(){
+  const today=iso(new Date());
+  const rows=M.items.map(r=>`<tr data-kode="${esc(r.kode)}">
+      <td><div class="item-name">${esc(r.item)}</div><div class="item-sub">${catIcon(r.kategori)} ${esc(r.kategori)} · ${esc(r.kode)}</div></td>
+      <td class="num item-sub" style="white-space:nowrap">${fmtPct(r.aktual)}<br>${fmtDs(r.update)}</td>
+      <td style="width:95px"><input class="num in-pct" type="number" min="0" max="100" step="1" placeholder="${r.aktual}" data-old="${r.aktual}"></td>
+      <td><input class="in-ket" type="text" value="${esc(r.ket==='Selesai'||r.ket==='Belum ada laporan progres'?'':r.ket)}" data-old="${esc(r.ket==='Selesai'||r.ket==='Belum ada laporan progres'?'':r.ket)}" placeholder="kendala / catatan"></td></tr>`).join('');
+  openModal(`<h2>＋ Input Progres Harian</h2>
+    <div class="hint">Isi hanya item yang berubah. Kosongkan % kalau tidak ada perubahan. Kendala yang diubah tetap tersimpan walau % sama. Input di tanggal yang sama akan menimpa input sebelumnya.</div>
+    <div class="fld-row">
+      <label class="fld">Tanggal laporan<input type="date" id="inDate" value="${today}"></label>
+      <label class="fld">% keseluruhan dari laporan (opsional)<input type="number" id="inOverall" min="0" max="100" placeholder="mis. 85"></label>
+      <label class="fld">Aktivitas / catatan umum hari ini<input type="text" id="inNote" placeholder="mis. moving 2 rig ke BLW2"></label>
+    </div>
+    <div class="tbl-wrap"><table><thead><tr><th>Item</th><th class="num">Terakhir</th><th class="num">Aktual baru (%)</th><th>Kendala / Keterangan</th></tr></thead><tbody id="inRows">${rows}</tbody></table></div>
+    <div class="foot-btns"><span class="item-sub" id="inCount">0 item diubah</span>
+      <div class="toolbar"><button class="btn ghost" data-close="1">Batal</button><button class="btn" id="inSave">💾 Simpan</button></div></div>`);
+  const upd=()=>{ let n=0; root.querySelectorAll('#inRows tr').forEach(tr=>{ const p=tr.querySelector('.in-pct'), k=tr.querySelector('.in-ket');
+      const ch=(p.value!==''&&+p.value!==+p.dataset.old)||(k.value.trim()!==k.dataset.old); p.classList.toggle('changed',p.value!==''&&+p.value!==+p.dataset.old); k.classList.toggle('changed',k.value.trim()!==k.dataset.old); if(ch)n++; });
+    $('inCount').textContent=`${n} item diubah`; };
+  root.querySelectorAll('#inRows input').forEach(i=>i.addEventListener('input',upd));
+  $('inSave').onclick=()=>{
+    const date=$('inDate').value; if(!date){ toast('Tanggal wajib diisi',1); return; }
+    let n=0, bad=null;
+    root.querySelectorAll('#inRows tr').forEach(tr=>{ const kode=tr.dataset.kode, p=tr.querySelector('.in-pct'), k=tr.querySelector('.in-ket');
+      const pctChanged=p.value!=='', ketChanged=k.value.trim()!==k.dataset.old; if(!pctChanged&&!ketChanged) return;
+      const pct=pctChanged?+p.value:+p.dataset.old; if(isNaN(pct)||pct<0||pct>100){ bad=kode; return; }
+      S.logs=S.logs.filter(l=>!(l.kode===kode&&l.date===date)); S.logs.push({date,kode,pct,ket:k.value.trim()}); n++; });
+    if(bad){ toast(`Persen item ${bad} harus 0–100`,1); return; }
+    const ov=$('inOverall').value, note=$('inNote').value.trim();
+    if(ov!==''||note){ S.overall=S.overall.filter(o=>o.date!==date); S.overall.push({date,pct:ov===''?null:+ov,note}); }
+    if(!n&&ov===''&&!note){ toast('Belum ada yang diubah',1); return; }
+    save(); closeModal(); renderAll(); toast(`Tersimpan: ${n} item untuk ${fmtD(parseD(date))}`);
+  };
+}
+
+/* ---------- Kelola Item & Kategori ---------- */
+let draft=null;
+function openItemManager(){ draft=S.items.map(i=>({...i,_orig:i.kode})); renderItemManager(); }
+function nextKode(kat){
+  const pre=(kat||'X').replace(/[^A-Za-z]/g,'').charAt(0).toUpperCase()||'X';
+  const nums=draft.map(i=>String(i.kode)).filter(k=>k.startsWith(pre+'-')).map(k=>+k.split('-')[1]||0);
+  return `${pre}-${String((nums.length?Math.max(...nums):0)+1).padStart(2,'0')}`;
+}
+function renderItemManager(){
+  const tot=draft.reduce((s,i)=>s+(+i.bobot||0),0);
+  const cats=[...new Set([...allCategories(),...draft.map(i=>i.kategori).filter(Boolean)])];
+  openModal(`<h2>🗂️ Kelola Item & Kategori</h2>
+    <div class="hint">Tambah item atau kategori baru, ubah bobot, rencana, target, dan lokasi. Ketik nama baru di kolom Kategori untuk membuat <b>kategori tambahan</b>. Progres keseluruhan langsung dihitung ulang: Σ(bobot × %) ÷ Σ bobot.</div>
+    <datalist id="catList">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="tbl-wrap"><table><thead><tr><th>Kode</th><th>Kategori</th><th>Item</th><th>Lokasi</th><th class="num">Bobot %</th><th class="num">Rencana %</th><th>Pelaksana</th><th>Target</th><th></th></tr></thead><tbody id="imRows">
+    ${draft.map((i,ix)=>`<tr data-ix="${ix}">
+      <td style="width:80px"><input data-f="kode" value="${esc(i.kode)}"></td>
+      <td style="min-width:150px"><input data-f="kategori" list="catList" value="${esc(i.kategori)}"></td>
+      <td style="min-width:190px"><input data-f="item" value="${esc(i.item)}"></td>
+      <td style="min-width:110px"><input data-f="lokasi" value="${esc(i.lokasi||'')}"></td>
+      <td style="width:75px"><input class="num" data-f="bobot" type="number" step="1" value="${i.bobot??''}"></td>
+      <td style="width:80px"><input class="num" data-f="rencana" type="number" step="1" placeholder="–" value="${i.rencana??''}"></td>
+      <td style="min-width:90px"><input data-f="pelaksana" value="${esc(i.pelaksana||'')}"></td>
+      <td style="width:140px"><input data-f="target" type="date" value="${i.target?iso(parseD(i.target)):''}"></td>
+      <td><button class="icon-btn" title="Hapus item" data-del="${ix}">🗑</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="toolbar" style="margin-top:12px">
+      <button class="btn secondary sm" id="imAdd">＋ Item</button>
+      <span class="newcat"><input id="imNewCat" placeholder="Nama kategori baru (mis. Pos Security)"><button class="btn secondary sm" id="imAddCat">＋ Kategori Baru</button></span>
+      <button class="btn sm" id="imSyncItem" title="Semua item dapat bobot sama, total 100">🔄 Sinkron Bobot: rata per item</button>
+      <button class="btn secondary sm" id="imSyncCat" title="Tiap kategori dapat porsi sama, lalu dibagi rata ke item di dalamnya">🔄 Rata per kategori</button>
+      <button class="btn ghost sm" id="imNorm" title="Pertahankan perbandingan bobot sekarang, bulatkan ke total 100">⚖️ Bulatkan ke total 100</button>
+      <span class="bobot-total ${Math.abs(tot-100)<0.01?'pos':'warn'}">Total bobot: ${fmtB(tot)}%${Math.abs(tot-100)<0.01?' ✓':' (progres tetap dihitung proporsional)'}</span>
+    </div>
+    <div class="foot-btns"><span class="item-sub">${draft.length} item · ${new Set(draft.map(i=>i.kategori)).size} kategori</span>
+      <div class="toolbar"><button class="btn ghost" data-close="1">Batal</button><button class="btn" id="imSave">💾 Simpan</button></div></div>`);
+  root.querySelectorAll('#imRows input').forEach(inp=>inp.addEventListener('change',()=>{
+    const ix=+inp.closest('tr').dataset.ix, f=inp.dataset.f; draft[ix][f] = (f==='bobot'||f==='rencana') ? numOrNull(inp.value) : inp.value.trim();
+    if (f==='bobot') renderItemManager(); }));
+  root.querySelectorAll('#imRows [data-del]').forEach(b=>b.onclick=()=>{ const it=draft[+b.dataset.del];
+    const nLog=S.logs.filter(l=>l.kode===it.kode).length;
+    if(confirm(`Hapus item "${it.item}"?${nLog?`\n${nLog} riwayat progres item ini juga akan dihapus saat disimpan.`:''}`)){ draft.splice(+b.dataset.del,1); renderItemManager(); } });
+  $('imAdd').onclick=()=>{ const kat=catFilter||(draft[draft.length-1]||{}).kategori||'Camp'; draft.push({kode:nextKode(kat),kategori:kat,item:'',lokasi:(draft[0]||{}).lokasi||'',bobot:0,rencana:null,pelaksana:(draft[0]||{}).pelaksana||'',target:null}); renderItemManager(); focusLast(); };
+  $('imNewCat').onkeydown=e=>{ if(e.key==='Enter') $('imAddCat').click(); };
+  $('imAddCat').onclick=()=>{ const nm=$('imNewCat').value.trim(); if(!nm){ toast('Ketik nama kategori baru dulu',1); $('imNewCat').focus(); return; }
+    draft.push({kode:nextKode(nm),kategori:nm,item:nm,lokasi:(draft[0]||{}).lokasi||'',bobot:0,rencana:null,pelaksana:(draft[0]||{}).pelaksana||'',target:null}); renderItemManager(); focusLast(); };
+  $('imNorm').onclick=()=>{ if(!draft.reduce((s,i)=>s+(+i.bobot||0),0)) draft.forEach(i=>i.bobot=1); applyBobot(draft.map(i=>+i.bobot||0)); toast('Bobot dibulatkan ke total 100'); };
+  $('imSyncItem').onclick=()=>{ if(!draft.length) return; applyBobot(draft.map(()=>1)); toast(`Bobot disinkronkan rata untuk ${draft.length} item`); };
+  $('imSyncCat').onclick=()=>{ if(!draft.length) return; const n={}; draft.forEach(i=>n[i.kategori]=(n[i.kategori]||0)+1); const nc=Object.keys(n).length;
+    applyBobot(draft.map(i=>1/nc/n[i.kategori])); toast(`Bobot disinkronkan rata untuk ${nc} kategori`); };
+  $('imSave').onclick=()=>{
+    const kodes=draft.map(i=>String(i.kode).trim()); const dup=kodes.find((k,ix)=>k&&kodes.indexOf(k)!==ix);
+    if(draft.some(i=>!String(i.kode).trim()||!i.kategori||!i.item)){ toast('Kode, kategori, dan item wajib diisi',1); return; }
+    if(dup){ toast(`Kode ${dup} dipakai lebih dari sekali`,1); return; }
+    // kode yang diganti → riwayat ikut pindah
+    draft.forEach(d=>d.kode=String(d.kode).trim());
+    const ren=new Map(draft.filter(d=>d._orig).map(d=>[d._orig,d.kode]));
+    S.logs=S.logs.filter(l=>ren.has(l.kode)).map(l=>({...l,kode:ren.get(l.kode)}));
+    S.items=draft.map(({_orig,...d})=>({...d,target:d.target||null}));
+    save(); closeModal(); renderAll(); toast('Item & kategori tersimpan, progres dihitung ulang');
+  };
+}
+// bobot → bilangan bulat total 100 (metode sisa terbesar; seri → bobot lama lebih besar didahulukan)
+function applyBobot(weights){
+  const tt=weights.reduce((a,b)=>a+b,0)||1; const raw=weights.map(w=>w/tt*100); const fl=raw.map(Math.floor); let rest=100-fl.reduce((a,b)=>a+b,0);
+  raw.map((v,ix)=>[v-fl[ix],+draft[ix].bobot||0,ix]).sort((a,b)=>(b[0]-a[0])||(b[1]-a[1])||(a[2]-b[2])).forEach(([,,ix])=>{ if(rest>0){fl[ix]++;rest--;} });
+  draft.forEach((i,ix)=>i.bobot=fl[ix]); renderItemManager();
+}
+function focusLast(){ const r=root.querySelectorAll('#imRows tr'); const i=r[r.length-1]&&r[r.length-1].querySelector('[data-f="item"]'); if(i){ i.focus(); i.scrollIntoView({block:'center'}); } }
+
+/* ---------- Riwayat item ---------- */
+function openHistory(kode){
+  const it=M.items.find(r=>r.kode===kode); if(!it) return;
+  const logs=[...it.logs].reverse();
+  openModal(`<h2>${catIcon(it.kategori)} ${esc(it.item)} <span class="pill ${ST[it.status].cls}" style="vertical-align:middle">${it.status}</span></h2>
+    <div class="hint">${esc(it.kode)} · ${esc(it.kategori)} · 📍 ${esc(it.lokasi||'–')} · bobot ${fmtB(it.bobot)}% · aktual ${fmtPct(it.aktual)}</div>
+    <div class="tbl-wrap"><table><thead><tr><th>Tanggal</th><th class="num">Aktual</th><th>Keterangan / Kendala</th><th></th></tr></thead><tbody>
+    ${logs.map(l=>`<tr><td style="white-space:nowrap">${fmtD(l.d)}</td><td class="num"><b>${fmtPct(l.pct)}</b></td><td class="note">${esc(l.ket)||'<span class="item-sub">–</span>'}</td>
+      <td><button class="icon-btn" title="Hapus baris ini" data-date="${esc(l.date)}">🗑</button></td></tr>`).join('') || '<tr><td colspan="4" class="item-sub">Belum ada laporan progres.</td></tr>'}
+    </tbody></table></div>
+    <div class="foot-btns"><span></span><button class="btn ghost" data-close="1">Tutup</button></div>`);
+  root.querySelectorAll('#modal [data-date]').forEach(b=>b.onclick=()=>{ if(!confirm('Hapus laporan ini?')) return;
+    S.logs=S.logs.filter(l=>!(l.kode===kode&&l.date===b.dataset.date)); save(); renderAll(); openHistory(kode); toast('Laporan dihapus'); });
+}
+
+/* ---------- Export ---------- */
+function exportExcel(){
+  compute();
+  const wb=XLSX.utils.book_new(); wb.Workbook={CalcPr:{fullCalcOnLoad:true}};
+  const mkSheet=(rows,widths)=>{ const ws=XLSX.utils.aoa_to_sheet(rows,{cellDates:true,dateNF:'dd mmm yyyy'}); ws['!cols']=widths.map(w=>({wch:w})); return ws; };
+  const add=(name,rows,widths)=>{ const ws=mkSheet(rows,widths); XLSX.utils.book_append_sheet(wb,ws,name); return ws; };
+  const F=(ws,addr,f,v,z)=>{ ws[addr]={t:typeof v==='number'?'n':'s',v,f}; if(z) ws[addr].z=z; };
+  const n=M.items.length, L=n+1, IP='Item_Pekerjaan';
+  const rngB=`${IP}!$B$2:$B$${L}`, rngE=`${IP}!$E$2:$E$${L}`, rngI=`${IP}!$I$2:$I$${L}`, rngJ=`${IP}!$J$2:$J$${L}`;
+  const r1=v=>Math.round(v*10)/10;
+
+  // --- Ringkasan (semua rumus) ---
+  const cats=M.cats, statusList=M.hasPlan?['Selesai','Sesuai','Terlambat']:['Selesai','Berjalan','Belum Mulai'];
+  const rs=[['RINGKASAN PROGRES KONSTRUKSI CAMP'],['Angka di sheet ini memakai rumus dari sheet Item_Pekerjaan: ubah kolom "Aktual Terkini (%)" di sana, angka di sini ikut berubah.'],[],
+    ['Progres Keseluruhan (%)',r1(M.totAct)],['Total Bobot (%)',M.totBobot],
+    ...statusList.map(s=>[`Item ${s}`,M.cnt(s)]),['Jumlah Item',n],[],
+    ['Kategori','Bobot (%)','Progres (%)','Jumlah Item','Item Selesai'],
+    ...cats.map(c=>[c.k,c.bobot,r1(c.act),c.rows.length,c.done])];
+  const wsR=mkSheet(rs,[34,12,12,12,12]);
+  F(wsR,'B4',`ROUND(IFERROR(SUMPRODUCT(${rngE},${rngI})/SUM(${rngE}),0),1)`,r1(M.totAct),'0.0');
+  F(wsR,'B5',`SUM(${rngE})`,M.totBobot);
+  statusList.forEach((s,ix)=>F(wsR,`B${6+ix}`,`COUNTIF(${rngJ},"${s}")`,M.cnt(s)));
+  F(wsR,`B${6+statusList.length}`,`COUNTA(${IP}!$A$2:$A$${L})`,n);
+  const c0=6+statusList.length+3; // baris pertama tabel kategori
+  cats.forEach((c,ix)=>{ const R=c0+ix;
+    F(wsR,`B${R}`,`SUMIF(${rngB},A${R},${rngE})`,c.bobot);
+    F(wsR,`C${R}`,`ROUND(IFERROR(SUMPRODUCT((${rngB}=A${R})*${rngE}*${rngI})/B${R},0),1)`,r1(c.act),'0.0');
+    F(wsR,`D${R}`,`COUNTIF(${rngB},A${R})`,c.rows.length);
+    F(wsR,`E${R}`,`COUNTIFS(${rngB},A${R},${rngJ},"Selesai")`,c.done); });
+  XLSX.utils.book_append_sheet(wb,wsR,'Ringkasan');
+
+  // --- Item_Pekerjaan: kolom I diisi user, J (Status) & baris TOTAL pakai rumus ---
+  const wsI=add(IP,[['Kode','Kategori','Item','Lokasi','Bobot (%)','Rencana (%)','Pelaksana','Target Selesai','Aktual Terkini (%)','Status','Update Terakhir','Kendala Terakhir','Kontribusi ke Total (%)'],
+    ...M.items.map(r=>[r.kode,r.kategori,r.item,r.lokasi||'',r.bobot,r.rencana??'',r.pelaksana||'',r.target||'',r.aktual,r.status,r.update||'',(r.ket==='Selesai'||r.ket==='Belum ada laporan progres')?'':r.ket,0]),
+    [],['','','TOTAL / PROGRES KESELURUHAN','',M.totBobot,'','','',r1(M.totAct),'','','','']],[8,22,34,14,10,11,12,14,17,12,15,50,14]);
+  M.items.forEach((r,ix)=>{ const R=ix+2;
+    F(wsI,`J${R}`,`IF(I${R}>=100,"Selesai",IF(F${R}="",IF(I${R}>0,"Berjalan","Belum Mulai"),IF(I${R}>=F${R},"Sesuai","Terlambat")))`,r.status);
+    F(wsI,`M${R}`,`ROUND(IFERROR(E${R}*I${R}/SUM($E$2:$E$${L}),0),2)`,Math.round(r.bobot*r.aktual/(M.totBobot||1)*100)/100,'0.00'); });
+  F(wsI,`E${L+2}`,`SUM(E2:E${L})`,M.totBobot);
+  F(wsI,`I${L+2}`,`ROUND(IFERROR(SUMPRODUCT(E2:E${L},I2:I${L})/SUM(E2:E${L}),0),1)`,r1(M.totAct),'0.0');
+  F(wsI,`M${L+2}`,`ROUND(SUM(M2:M${L}),1)`,r1(M.totAct),'0.0');
+
+  add('Progres_Harian',[['Tanggal','Kode','Item','Aktual (%)','Keterangan / Kendala'],
+    ...[...S.logs].map(l=>({...l,d:parseD(l.date)})).sort((a,b)=>a.d-b.d||String(a.kode).localeCompare(b.kode))
+      .map(l=>[l.d,l.kode,(S.items.find(i=>i.kode===l.kode)||{}).item||'',+l.pct,l.ket||''])],[14,8,34,11,70]);
+  add('Laporan_Keseluruhan',[['Tanggal','Progres Keseluruhan Dilaporkan (%)','Aktivitas / Catatan'],
+    ...M.overall.map(o=>[o.d,o.pct??'',o.note||''])],[14,22,70]);
+  for (const [nm,mode,lab] of [['Kurva_Harian','d','Tanggal'],['Kurva_Mingguan','w','Minggu'],['Kurva_Bulanan','m','Bulan']]){
+    const rows=aggregate(mode);
+    add(nm,[[lab,'Aktual Kumulatif (%)','Progres Periode (%)','Keterangan'],...rows.map((r,i)=>[r.full,r1(r.act),r1(r.act-(i?rows[i-1].act:0)),r.note||''])],[26,18,18,50]);
+  }
+  add('Petunjuk',[['CARA PAKAI FILE INI'],
+    ['CARA CEPAT: di sheet Item_Pekerjaan ubah kolom "Aktual Terkini (%)" (dan "Kendala Terakhir" bila perlu). Status, Kontribusi, TOTAL, dan sheet Ringkasan otomatis berubah.'],
+    ['Ganti juga "Update Terakhir" ke tanggal laporan. Kalau tidak diganti, saat di-import tanggalnya dianggap hari import.'],
+    ['Saat file di-import ke dashboard, setiap Aktual Terkini / Kendala Terakhir yang berubah otomatis dicatat sebagai laporan baru di Progres_Harian, jadi kurva S ikut ter-update.'],
+    ['Progres_Harian: riwayat lengkap per item per tanggal. Boleh juga menambah baris langsung di sini.'],
+    ['Laporan_Keseluruhan: % keseluruhan yang disebut di laporan + aktivitas umum (opsional).'],
+    ['Ringkasan, Status, Kontribusi, TOTAL, dan Kurva_* adalah hasil hitung; tidak perlu diisi.'],
+    ['Progres keseluruhan = Σ(Bobot × Aktual) ÷ Σ Bobot.'],
+    [`Diexport: ${fmtD(new Date())} · progres ${fmt1(M.totAct)}% · data s.d. ${fmtD(M.reportDate)}`]],[140]);
+  // Ringkasan sebagai sheet pertama, Item_Pekerjaan kedua
+  wb.SheetNames=['Ringkasan',IP,...wb.SheetNames.filter(s=>s!=='Ringkasan'&&s!==IP)];
+  const fn=`Progres_Konstruksi_Camp_${iso(M.reportDate).replace(/-/g,'')}.xlsx`;
+  XLSX.writeFile(wb,fn); toast(`Export: ${fn}`);
+}
+
+/* ---------- Import ---------- */
+const nk = s => String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function pick(row,...names){ const keys=Object.keys(row); for(const n of names){ const k=keys.find(x=>nk(x).startsWith(nk(n))); if(k!=null&&row[k]!=='') return row[k]; } return ''; }
+function importExcel(file){
+  const rd=new FileReader();
+  rd.onload=e=>{ try{
+    const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+    const sh=n=>{ const k=wb.SheetNames.find(x=>nk(x)===nk(n)); return k?XLSX.utils.sheet_to_json(wb.Sheets[k],{defval:''}):null; };
+    const it=sh('Item_Pekerjaan'), lg=sh('Progres_Harian'), ov=sh('Laporan_Keseluruhan');
+    if(!it){ toast('Sheet "Item_Pekerjaan" tidak ditemukan',1); return; }
+    const isoD=v=>{ const d=parseD(v); return d?iso(d):null; };
+    const rowsI=it.map(r=>({kode:String(pick(r,'Kode')).trim(),kategori:String(pick(r,'Kategori')).trim(),item:String(pick(r,'Item')).trim(),
+      lokasi:String(pick(r,'Lokasi')).trim(),bobot:numOrNull(pick(r,'Bobot'))??0,rencana:numOrNull(pick(r,'Rencana')),
+      pelaksana:String(pick(r,'Pelaksana')).trim(),target:isoD(pick(r,'Target')),
+      _akt:numOrNull(pick(r,'Aktual Terkini','Aktual')),_upd:isoD(pick(r,'Update Terakhir','Update')),_ket:String(pick(r,'Kendala Terakhir','Kendala')).trim()}))
+      .filter(r=>r.kode&&r.item&&r.kategori);
+    const logs=(lg||[]).map(r=>({date:isoD(pick(r,'Tanggal')),kode:String(pick(r,'Kode')).trim(),pct:numOrNull(pick(r,'Aktual')),ket:String(pick(r,'Keterangan','Kendala')).trim()}))
+      .filter(l=>l.date&&l.kode&&l.pct!=null);
+    const overall=(ov||[]).map(r=>({date:isoD(pick(r,'Tanggal')),pct:numOrNull(pick(r,'Progres')),note:String(pick(r,'Aktivitas','Catatan')).trim()})).filter(o=>o.date);
+    if(!rowsI.length){ toast('Tidak ada item yang terbaca',1); return; }
+    // Aktual Terkini / Kendala Terakhir yang diubah di Excel → laporan baru
+    const today=iso(new Date()), added=[];
+    rowsI.forEach(r=>{
+      if(r._akt==null) return;
+      const own=logs.filter(l=>l.kode===r.kode).sort((a,b)=>a.date.localeCompare(b.date));
+      const last=own[own.length-1]; const lastNote=[...own].reverse().find(l=>l.ket);
+      const curPct=last?last.pct:0, curKet=(curPct>=100||!lastNote)?'':lastNote.ket; // sama dengan isi kolom saat export
+      const ket=r._ket.replace(/^(Selesai|Belum ada laporan progres)$/i,'');
+      if(Math.abs(r._akt-curPct)<1e-9 && ket===curKet) return;
+      if(r._akt<0||r._akt>100) return;
+      const date = r._upd && (!last || r._upd>last.date) ? r._upd : today;
+      for(let i=logs.length-1;i>=0;i--) if(logs[i].kode===r.kode&&logs[i].date===date) logs.splice(i,1);
+      logs.push({date,kode:r.kode,pct:r._akt,ket}); added.push(`${r.kode} → ${r._akt}% (${fmtD(parseD(date))})`);
+    });
+    const items=rowsI.map(({_akt,_upd,_ket,...r})=>r);
+    if(!confirm(`Import ${file.name}?\n${items.length} item · ${logs.length} laporan harian · ${overall.length} laporan keseluruhan.`+
+      (added.length?`\n\nPerubahan dari kolom Aktual Terkini (${added.length}):\n- ${added.slice(0,12).join('\n- ')}${added.length>12?'\n- …':''}`:'')+
+      `\n\nData di dashboard akan diganti isi file ini.`)) return;
+    S={items,logs,overall,source:file.name,savedAt:null}; save(); renderAll();
+    toast(`Import berhasil: ${items.length} item, ${logs.length} laporan${added.length?`, ${added.length} perubahan baru`:''}`);
+  }catch(err){ console.error(err); toast('Gagal membaca file: '+err.message,1); } };
+  rd.readAsArrayBuffer(file);
+}
+
+
+/* ---------- Screenshot (JPG) ----------
+   html2canvas meratakan shadow DOM ke dokumen salinan, sehingga CSS aplikasi ikut berlaku
+   (mis. animasi .kpi-row .kpi membuat kartu transparan). Di salinan, CSS aplikasi dibuang
+   dan :host diganti #cp-host supaya hasilnya sama persis dengan tampilan layar. */
+let shotBusy=false;
+function campScreenshot(){
+  if(shotBusy) return Promise.resolve(null);
+  if(!root) mount();
+  shotBusy=true; closeModal();
+  const btns=[$('btnShot'),document.getElementById('exportBtn')].filter(Boolean), labels=btns.map(b=>b.textContent);
+  btns.forEach(b=>{ b.textContent='⏳ Membuat gambar...'; b.disabled=true; });
+  const host=document.getElementById('cp-host');
+  return html2canvas(host,{backgroundColor:'#0a0a1f',scale:2,useCORS:true,logging:false,
+    onclone:doc=>{
+      doc.querySelectorAll('style,link[rel="stylesheet"]').forEach(el=>{ if(!el.closest('#cp-host')) el.remove(); });
+      const h=doc.getElementById('cp-host'); if(!h) return;
+      h.style.cssText='display:block;padding:22px 24px;background:#0a0a1f;';
+      const scope=h.shadowRoot||h;
+      scope.querySelectorAll('style').forEach(st=>{ st.textContent=st.textContent.split(':host{').join('#cp-host{'); });
+      const tb=scope.querySelector('.toolbar'); if(tb) tb.style.display='none';
+      const mb=scope.querySelector('#modalBg'); if(mb) mb.style.display='none';
+      const ts=scope.querySelector('#toast'); if(ts) ts.style.display='none';
+    }}).then(canvas=>{
+      const link=document.createElement('a');
+      link.download=`Konstruksi_Camp_${M?iso(M.reportDate).replace(/-/g,''):'export'}.jpg`;
+      link.href=canvas.toDataURL('image/jpeg',0.92); link.click();
+      toast('Gambar tersimpan: '+link.download); return canvas;
+    }).catch(err=>{ console.error(err); toast('Gagal membuat gambar: '+err.message,1); return null; })
+    .finally(()=>{ shotBusy=false; btns.forEach((b,i)=>{ b.textContent=labels[i]; b.disabled=false; }); });
+}
+window.campScreenshot=campScreenshot;
+/* ================= Mount ================= */
+function mount(){
+  const host=document.getElementById('cp-host');
+  root=host.attachShadow({mode:'open'});
+  root.innerHTML='<style>'+CAMP_CSS+'</style>'+CAMP_HTML;
+  $('modalBg').addEventListener('mousedown',e=>{ if(e.target.id==='modalBg') closeModal(); });
+$('btnInput').onclick=openDailyInput;
+$('btnItems').onclick=openItemManager;
+$('btnExport').onclick=exportExcel;
+$('btnShot').onclick=campScreenshot;
+$('btnImport').onclick=()=>$('fileImport').click();
+$('fileImport').onchange=e=>{ const f=e.target.files[0]; if(f) importExcel(f); e.target.value=''; };
+root.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{ root.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b)); curveMode=b.dataset.m; renderCurve(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+}
+window.renderCampTab=function(){ if(!root) mount(); renderAll(); };
+})();
 
 </script>
 </body>
