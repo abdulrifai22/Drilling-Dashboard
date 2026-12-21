@@ -3,6 +3,9 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.11.1
+- Konstruksi Camp: panel **Insight** dihapus; di bawah Progres per Kategori & Kurva S langsung tampil Detail Item Pekerjaan.
+
 ## Version 1.11.0
 - Fitur baru: tab **🏗️ Konstruksi Camp** untuk memantau progres konstruksi camp (Camp, Workshop, Rumah Genset, Rumah Fuel, Elektrikal, Toilet & Tempat Mandi, Kantin, serta kategori tambahan).
   - KPI progres keseluruhan (rata-rata tertimbang Σ bobot × % ÷ Σ bobot), laju progres & perkiraan selesai, progres minggu ini, jumlah item per status.
