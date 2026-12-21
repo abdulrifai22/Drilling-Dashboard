@@ -3,6 +3,17 @@
 Semua perubahan penting pada aplikasi ini dicatat di file ini.
 Format versi mengikuti [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`.
 
+## Version 1.11.0
+- Fitur baru: tab **🏗️ Konstruksi Camp** untuk memantau progres konstruksi camp (Camp, Workshop, Rumah Genset, Rumah Fuel, Elektrikal, Toilet & Tempat Mandi, Kantin, serta kategori tambahan).
+  - KPI progres keseluruhan (rata-rata tertimbang Σ bobot × % ÷ Σ bobot), laju progres & perkiraan selesai, progres minggu ini, jumlah item per status.
+  - Progres per kategori, Kurva S harian / mingguan / bulanan (dihitung dari input harian), dan insight otomatis (ringkasan, kendala, saran) yang selalu dihitung ulang setiap ada perubahan.
+  - Input Harian: isi % aktual dan kendala hanya untuk item yang berubah; hari tanpa laporan dianggap tidak ada aktivitas.
+  - Kelola Item & Kategori: tambah/ubah/hapus item dan kategori tambahan, sinkronisasi bobot otomatis (rata per item / rata per kategori / bulatkan ke total 100).
+  - Riwayat laporan per item (klik baris), bisa menghapus laporan yang salah input.
+  - Export Excel dengan rumus (sheet Ringkasan, Status, Kontribusi, TOTAL ikut berubah saat "Aktual Terkini" diubah) dan Import Excel; perubahan Aktual Terkini di file otomatis menjadi laporan baru.
+  - Export JPG tampilan Konstruksi Camp.
+  - Data awal: Camp BLW2 dari laporan WA BPMS 17 Nov – 19 Des 2026.
+
 ## Version 1.10.2
 - Perbaikan: sub-pit hole di sheet Hole_Cancel / LIST HOLE FINISHED / Redrill yang berbeda atau kosong dibanding Hole_Plan (mis. tertulis KRENE_3 padahal di plan KRENE-4) kini mengikuti sub-pit di Hole_Plan, sehingga Hole Cancel, Sisa Hole, dan % Completion per sub-pit benar (contoh KRENE_4: cancel 109 → 114, sisa hole 7 → 2). Hole yang disesuaikan ditampilkan sebagai peringatan di tab Hole Track dan ditandai "(di file: …)" di detail.
 - Perbaikan: spasi di depan/belakang Hole ID (mis. "KRG1009 ") dibuang otomatis supaya tetap cocok antar sheet dan file.
